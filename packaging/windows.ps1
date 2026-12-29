@@ -28,6 +28,20 @@ try {
     if ($LASTEXITCODE) { throw 'TreePlay build failed' }
     $bin = Join-Path $target 'x86_64-pc-windows-msvc\release'
     Copy-Item "$bin\treeplay.exe" "$app\TreePlay.exe"
+
+    # 样片检查无法发现主程序加载阶段缺少的 Windows 公共控件。
+    $mt = Join-Path (Split-Path -Parent $env:GPUI_FXC_PATH) 'mt.exe'
+    $manifest = Join-Path $stage 'TreePlay.manifest'
+    & $mt -nologo "-inputresource:$app\TreePlay.exe;#1" "-out:$manifest"
+    if ($LASTEXITCODE) { throw 'Cannot read the embedded TreePlay manifest' }
+    [xml]$xml = Get-Content -Raw -LiteralPath $manifest
+    $commonControls = $xml.GetElementsByTagName('assemblyIdentity', 'urn:schemas-microsoft-com:asm.v1') | Where-Object {
+        $_.GetAttribute('name') -eq 'Microsoft.Windows.Common-Controls' -and
+        $_.GetAttribute('version') -eq '6.0.0.0' -and
+        $_.GetAttribute('publicKeyToken') -eq '6595b64144ccf1df'
+    }
+    if (!$commonControls) { throw 'TreePlay.exe requires Common Controls v6 for TaskDialogIndirect' }
+
     & "$bin\examples\check.exe" "$root\tests\assets\样片.mp4"
     if ($LASTEXITCODE) { throw 'Playback check failed' }
     New-Item -ItemType Directory -Force -Path "$root\dist" | Out-Null
