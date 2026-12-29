@@ -50,10 +50,19 @@ try {
     $installer = "$root\dist\TreePlay-$version-Windows-x64-Setup.exe"
     if (!(Test-Path $installer)) { throw 'Missing installer' }
     if ($env:GITHUB_ACTIONS -eq 'true') {
-        $installed = Join-Path $stage 'verify'
+        $installed = Join-Path $stage 'verify 安装目录'
         $setup = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installed`"" -PassThru -Wait
         if ($setup.ExitCode -ne 0) { throw 'Silent test installation failed' }
-        if (!(Test-Path "$installed\TreePlay.exe")) { throw 'Installer missing TreePlay.exe' }
+        $player = Join-Path $installed 'TreePlay.exe'
+        if (!(Test-Path -LiteralPath $player)) { throw 'Installer missing TreePlay.exe' }
+
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($folder in 'Programs', 'DesktopDirectory') {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'TreePlay.lnk'
+            if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $player) {
+                throw "Missing or incorrect TreePlay shortcut in $folder"
+            }
+        }
     }
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force
