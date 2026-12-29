@@ -11,6 +11,7 @@ pub struct Video {
     player: Option<VideoPlayer>,
     state: State,
     volume: f32,
+    paused_by_user: bool,
     seeking: Option<Instant>,
     large_frame: Vec<u8>,
 }
@@ -21,6 +22,7 @@ impl Video {
             player: None,
             state: State::default(),
             volume: 0.7,
+            paused_by_user: false,
             seeking: None,
             large_frame: Vec::new(),
         })
@@ -30,6 +32,7 @@ impl Video {
         self.player = None;
         self.large_frame = Vec::new();
         self.state = State::default();
+        self.paused_by_user = false;
         self.seeking = None;
         let Some(path) = path else { return };
         let Ok(mut player) = VideoPlayer::open(&VideoSource::File(path.to_owned())) else {
@@ -82,6 +85,7 @@ impl Video {
     pub fn toggle(&mut self) {
         let playing = self.state().playing;
         if let Some(player) = &mut self.player {
+            self.paused_by_user = playing;
             if playing {
                 player.pause();
             } else {
@@ -98,7 +102,8 @@ impl Video {
         if let Some(player) = &mut self.player {
             let target = seconds.clamp(0., self.state.duration);
             player.seek(Duration::from_secs_f64(target));
-            if self.state.ended && target < self.state.duration {
+            // 暂停时快进到片尾再后退，保留用户的暂停状态。
+            if self.state.ended && !self.paused_by_user && target < self.state.duration {
                 player.play();
             }
             self.state.ended = false;

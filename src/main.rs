@@ -7,7 +7,10 @@ use gpui::*;
 use player::{Player, default_size};
 use treeplay::video::Video;
 
-actions!(treeplay, [Quit, Open, Toggle, Close]);
+actions!(
+    treeplay,
+    [Quit, Open, Toggle, SeekBackward, SeekForward, Close]
+);
 
 fn main() {
     Application::new().with_assets(icons::Icons).run(|cx| {
@@ -17,6 +20,8 @@ fn main() {
             KeyBinding::new(if cfg!(windows) { "ctrl-w" } else { "cmd-w" }, Close, None),
             KeyBinding::new(if cfg!(windows) { "ctrl-o" } else { "cmd-o" }, Open, None),
             KeyBinding::new("space", Toggle, None),
+            KeyBinding::new("left", SeekBackward, None),
+            KeyBinding::new("right", SeekForward, None),
         ]);
         #[cfg(target_os = "macos")]
         cx.set_menus(vec![

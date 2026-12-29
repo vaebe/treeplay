@@ -7,7 +7,7 @@ mod stage;
 #[cfg(target_os = "macos")]
 mod titlebar;
 
-use crate::{Close, Open, Toggle, icons::icon};
+use crate::{Close, Open, SeekBackward, SeekForward, Toggle, icons::icon};
 use gpui::{prelude::*, *};
 use hud::Hud;
 use layout::SidebarLayout;
@@ -22,6 +22,7 @@ const TEXT: u32 = 0xf2f2f2;
 const MUTED: u32 = 0xa1a1a4;
 const PANEL: u32 = 0x181818;
 const SPEEDS: [f32; 6] = [1., 1.25, 1.5, 1.75, 2., 0.75];
+const SEEK_STEP: f64 = 5.;
 // Windows 的系统标题栏在客户区外，只有 macOS 需要为自绘标题栏留空间。
 const TOP: f32 = if cfg!(windows) { 0. } else { 45. };
 const HUD: f32 = 80.;
@@ -195,6 +196,8 @@ impl Render for Player {
             .text_color(rgb(TEXT))
             .on_action(cx.listener(|p, _: &Open, _, cx| p.choose(cx)))
             .on_action(cx.listener(|p, _: &Toggle, _, cx| p.toggle(cx)))
+            .on_action(cx.listener(|p, _: &SeekBackward, _, cx| p.seek_by(-SEEK_STEP, cx)))
+            .on_action(cx.listener(|p, _: &SeekForward, _, cx| p.seek_by(SEEK_STEP, cx)))
             .on_action(|_: &Close, w, _| w.remove_window())
             .on_mouse_move(cx.listener(Self::pointer_moved))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::finish_drag))

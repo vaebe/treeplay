@@ -71,16 +71,27 @@ impl Player {
     ) {
         let size = window.viewport_size();
         let right = size.width - px(self.sidebar_width(window));
-        self.set_hud(
-            Hud::for_pointer(
-                position,
-                right,
-                size.height,
-                self.drag.is_some(),
-                Instant::now(),
-            ),
-            cx,
+        let next = Hud::for_pointer(
+            position,
+            right,
+            size.height,
+            self.drag.is_some(),
+            Instant::now(),
         );
+        // 隐藏时 Mac 只做低频检查。鼠标唤起控制栏时立刻刷新进度。
+        #[cfg(target_os = "macos")]
+        let refresh = !self.hud.visible() && next.visible() && self.state.playing;
+        self.set_hud(next, cx);
+        #[cfg(target_os = "macos")]
+        if refresh {
+            self.sync_playback(cx);
+        }
+    }
+
+    pub(super) fn show_seek_progress(&mut self, cx: &mut Context<Self>) {
+        if self.hud != Hud::Pinned {
+            self.set_hud(Hud::Until(Instant::now() + IDLE), cx);
+        }
     }
 
     pub(super) fn reset_hud(&mut self) {
@@ -90,11 +101,6 @@ impl Player {
 
     pub(super) fn set_hud(&mut self, next: Hud, cx: &mut Context<Self>) {
         let previous = std::mem::replace(&mut self.hud, next);
-        // 隐藏时 Mac 只做低频检查。唤起控制栏时立刻取最新时间并恢复进度刷新。
-        #[cfg(target_os = "macos")]
-        if !previous.visible() && next.visible() && self.state.playing {
-            self.sync_playback(cx);
-        }
         if previous.visible() != next.visible() {
             cx.notify();
         }

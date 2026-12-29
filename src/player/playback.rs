@@ -1,4 +1,4 @@
-use super::{Player, SPEEDS};
+use super::{Drag, Player, SPEEDS};
 use gpui::{Context, Timer};
 use std::{
     path::Path,
@@ -44,6 +44,18 @@ impl Player {
     pub(super) fn toggle(&mut self, cx: &mut Context<Self>) {
         if self.current.is_some() && !self.state.failed {
             self.video.toggle();
+            self.sync_playback(cx);
+        }
+    }
+
+    pub(super) fn seek_by(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        if self.current.is_none() || self.drag == Some(Drag::Seek) {
+            return;
+        }
+        // 控制栏隐藏时界面时间可能落后，连按时也要以播放器最新的定位为准。
+        if let Some(target) = seek_target(self.video.state(), seconds) {
+            self.video.seek(target);
+            self.show_seek_progress(cx);
             self.sync_playback(cx);
         }
     }
@@ -102,6 +114,14 @@ impl Player {
     }
 }
 
+fn seek_target(state: State, seconds: f64) -> Option<f64> {
+    if state.failed || !state.duration.is_finite() || state.duration <= 0. {
+        return None;
+    }
+    let target = (state.time + seconds).clamp(0., state.duration);
+    (target.is_finite() && target != state.time).then_some(target)
+}
+
 fn needs_redraw(old: State, new: State, controls: bool) -> bool {
     old.playing != new.playing
         || old.failed != new.failed
@@ -123,6 +143,38 @@ fn native_interval(state: State, controls: bool) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::player::SEEK_STEP;
+
+    #[test]
+    fn arrow_seeks_accumulate_while_paused_and_waiting_for_a_frame() {
+        let mut state = State {
+            time: 2.5,
+            duration: 14.,
+            pending: true,
+            ..Default::default()
+        };
+        for expected in [7.5, 12.5, 14.] {
+            state.time = seek_target(state, SEEK_STEP).unwrap();
+            assert_eq!(state.time, expected);
+        }
+        assert_eq!(seek_target(state, SEEK_STEP), None);
+        for expected in [9., 4., 0.] {
+            state.time = seek_target(state, -SEEK_STEP).unwrap();
+            assert_eq!(state.time, expected);
+        }
+        assert_eq!(seek_target(state, -SEEK_STEP), None);
+    }
+
+    #[test]
+    fn arrow_seeks_ignore_unavailable_video() {
+        assert_eq!(seek_target(State::default(), SEEK_STEP), None);
+        let failed = State {
+            duration: 20.,
+            failed: true,
+            ..Default::default()
+        };
+        assert_eq!(seek_target(failed, SEEK_STEP), None);
+    }
 
     #[test]
     fn only_stable_hidden_playback_uses_the_slow_timer() {
