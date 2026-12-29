@@ -5,7 +5,7 @@ ManifestDPIAware true
 Name "TreePlay Preview"
 Caption "TreePlay 安装程序"
 InstallDir "$LOCALAPPDATA\TreePlay-Preview"
-OutFile "${OutputDir}/TreePlay-Preview-6-x64-Setup.exe"
+OutFile "${OutputDir}/TreePlay-Preview-7-x64-Setup.exe"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "TreePlay Preview"
 VIAddVersionKey "FileDescription" "TreePlay 预览版安装程序"
@@ -22,6 +22,7 @@ AutoCloseWindow false
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
 !define MUI_CUSTOMFUNCTION_GUIINIT ArrangeButtons
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.ArrangeButtons
 !define MUI_ICON "TreePlay.ico"
 !define MUI_UNICON "TreePlay.ico"
 !define MUI_HEADER_TRANSPARENT_TEXT
@@ -44,8 +45,11 @@ Page custom Options SaveOptions
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE FinishInstall
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FUNCTION_FULLWINDOW
-!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.Confirm un.CheckPlayer
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.BeginInstall
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.FinishInstall
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_PAGE_FUNCTION_FULLWINDOW
 !insertmacro MUI_LANGUAGE "SimpChinese"
 SetFont "Microsoft YaHei UI" 9
 
@@ -67,11 +71,12 @@ Function .onInit
   ${If} ${Errors}
     StrCpy $DesktopShortcut ${BST_CHECKED}
   ${EndIf}
-  CreateFont $HeadingFont "Microsoft YaHei UI" 15 600
 FunctionEnd
 
 ; 交换系统按钮的位置，保留原有的默认按钮、键盘操作和 DPI 缩放。
-Function ArrangeButtons
+!macro ArrangeButtons Prefix
+Function ${Prefix}ArrangeButtons
+  CreateFont $HeadingFont "Microsoft YaHei UI" 15 600
   ; 没有可返回的步骤。NSIS 会在进度结束时重新显示“上一步”，将其尺寸置零。
   System::Call 'user32::MoveWindow(p $mui.Button.Back, i 0, i 0, i 0, i 0, i 0)'
   System::Alloc 16
@@ -87,18 +92,14 @@ Function ArrangeButtons
   System::Call 'user32::SetWindowPos(p $mui.Button.Next, p 0, i r3, i r4, i 0, i 0, i 0x15)'
   System::Call 'user32::SetWindowPos(p $mui.Button.Cancel, p 0, i r1, i r2, i 0, i 0, i 0x15)'
 FunctionEnd
+!macroend
+!insertmacro ArrangeButtons ""
+!insertmacro ArrangeButtons "un."
 
-Function Options
+!macro Header
   nsDialogs::Create 1044
   Pop $0
   SetCtlColors $0 202124 FFFFFF
-  ${If} $OldDir == ""
-    StrCpy $1 "安装 TreePlay"
-    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装"
-  ${Else}
-    StrCpy $1 "更新 TreePlay"
-    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:更新"
-  ${EndIf}
   ${NSD_CreateIcon} 22u 24u 26u 26u ""
   Pop $0
   SetCtlColors $0 "" FFFFFF
@@ -110,17 +111,31 @@ Function Options
   ${NSD_CreateLabel} 56u 43u 245u 15u "预览版 ${Version}   ·   Windows x64"
   Pop $0
   SetCtlColors $0 60656F FFFFFF
+!macroend
 
+!macro PathField Prefix Style Width FrameWidth
+  ; 单行编辑框的文字靠上。用一行字高（8u）的输入区，上下各留 5u。
+  nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${ES_AUTOHSCROLL}|${Style} 0 25u 93u ${Width} 8u "$INSTDIR"
+  Pop $DirectoryBox
+  SetCtlColors $DirectoryBox 202124 FFFFFF
+  nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_ETCHEDFRAME}|${SS_NOTIFY} 0 22u 88u ${FrameWidth} 18u ""
+  Pop $0
+  ${NSD_OnClick} $0 ${Prefix}FocusDirectory
+!macroend
+
+Function Options
+  ${If} $OldDir == ""
+    StrCpy $1 "安装 TreePlay"
+    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装"
+  ${Else}
+    StrCpy $1 "更新 TreePlay"
+    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:更新"
+  ${EndIf}
+  !insertmacro Header
   ${NSD_CreateLabel} 22u 73u 280u 13u "安装位置"
   Pop $0
   SetCtlColors $0 30343B FFFFFF
-  ; 单行编辑框的文字靠上。用一行字高（8u）的输入区，上下各留 5u。
-  nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${ES_AUTOHSCROLL} 0 25u 93u 218u 8u "$INSTDIR"
-  Pop $DirectoryBox
-  SetCtlColors $DirectoryBox 202124 FFFFFF
-  nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_ETCHEDFRAME}|${SS_NOTIFY} 0 22u 88u 224u 18u ""
-  Pop $0
-  ${NSD_OnClick} $0 FocusDirectory
+  !insertmacro PathField "" 0 218u 224u
   ${NSD_CreateBrowseButton} 252u 88u 55u 18u "浏览…"
   Pop $0
   ${NSD_OnClick} $0 Browse
@@ -134,10 +149,31 @@ Function Options
   ${NSD_FreeIcon} $Logo
 FunctionEnd
 
-Function FocusDirectory
+Function un.Confirm
+  StrCpy $1 "卸载 TreePlay"
+  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:卸载"
+  !insertmacro Header
+  ${NSD_CreateLabel} 22u 73u 280u 13u "卸载位置"
+  Pop $0
+  SetCtlColors $0 30343B FFFFFF
+  !insertmacro PathField "un." ${ES_READONLY} 279u 285u
+  ${NSD_CreateLabel} 22u 125u 285u 25u "将移除播放器和快捷方式，保留你的视频文件。"
+  Pop $0
+  SetCtlColors $0 60656F FFFFFF
+  Call un.muiPageLoadFullWindow
+  nsDialogs::Show
+  Call un.muiPageUnloadFullWindow
+  ${NSD_FreeIcon} $Logo
+FunctionEnd
+
+!macro FocusDirectory Prefix
+Function ${Prefix}FocusDirectory
   Pop $0
   ${NSD_SetFocus} $DirectoryBox
 FunctionEnd
+!macroend
+!insertmacro FocusDirectory ""
+!insertmacro FocusDirectory "un."
 
 Function Browse
   Pop $0
@@ -149,56 +185,75 @@ Function Browse
   ${EndIf}
 FunctionEnd
 
-Function SaveOptions
-  ${NSD_GetState} $DesktopBox $DesktopShortcut
-  ${NSD_GetText} $DirectoryBox $0
-  ; 自定义页需要自行拒绝相对路径和磁盘根目录。
-  ${GetRoot} "$0" $3
-  StrLen $1 "$3"
-  StrCpy $1 "$0" 1 $1
-  GetFullPathName $2 "$0"
-  ${If} $3 == ""
-  ${OrIf} $1 != "\"
-  ${OrIf} $2 == ""
-  ${OrIf} $2 == "$3"
-  ${OrIf} $2 == "$3\"
-    MessageBox MB_ICONEXCLAMATION "请指定完整的安装目录，例如 D:\TreePlay-Preview。"
-    Abort
-  ${EndIf}
-  StrCpy $INSTDIR "$2"
-  ; 不往别的程序或用户文件所在目录写入卸载器。
-  ${If} $INSTDIR != $OldDir
-    FindFirst $0 $1 "$INSTDIR\*"
-    ${While} $1 != ""
-      ${If} $1 != "."
-      ${AndIf} $1 != ".."
-        FindClose $0
-        MessageBox MB_ICONEXCLAMATION "请选择一个空文件夹，或使用原来的安装目录。"
-        Abort
-      ${EndIf}
-      FindNext $0 $1
-    ${EndWhile}
-    FindClose $0
-  ${EndIf}
-  ${If} $OldDir != ""
+!macro CheckPlayer Dir
+  ${If} ${FileExists} "${Dir}\TreePlay.exe"
     ; 只检查是否可写，避免播放器仍运行时覆盖或迁移一半。
-    System::Call 'kernel32::CreateFileW(w "$OldDir\TreePlay.exe", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0'
+    System::Call 'kernel32::CreateFileW(w "${Dir}\TreePlay.exe", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0'
     ${If} $0 == -1
-      MessageBox MB_ICONEXCLAMATION "无法更新原程序。请退出 TreePlay Preview，并确认原目录可写后重试。"
+      MessageBox MB_ICONEXCLAMATION "请先退出 TreePlay Preview，并确认安装目录可写后重试。"
       Abort
     ${EndIf}
     System::Call 'kernel32::CloseHandle(p r0)'
   ${EndIf}
+!macroend
+
+Function un.CheckPlayer
+  !insertmacro CheckPlayer "$INSTDIR"
+FunctionEnd
+
+Function SaveOptions
+  ${NSD_GetState} $DesktopBox $DesktopShortcut
+  ${NSD_GetText} $DirectoryBox $0
+  ; 新目录还不存在时，NSIS 的 GetFullPathName 会返回空串。
+  ; 由 Windows 展开路径，创建目录交给安装阶段的 SetOutPath。
+  ${GetRoot} "$0" $3
+  StrLen $4 "$3"
+  StrCpy $1 "$0" 1 $4
+  System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r2, p 0) i.r4'
+  StrCpy $5 "$2" 1 -1
+  ${If} $5 == "\"
+    StrCpy $2 "$2" -1
+  ${EndIf}
+  ${If} $3 == ""
+  ${OrIf} $1 != "\"
+  ${OrIf} $4 <= 0
+  ${OrIf} $4 >= ${NSIS_MAX_STRLEN}
+  ${OrIf} $2 == ""
+  ${OrIf} $2 == "$3"
+    MessageBox MB_ICONEXCLAMATION "请选择完整的安装目录，例如 D:\TreePlay-Preview。"
+    Abort
+  ${EndIf}
+  ${If} ${FileExists} "$2"
+  ${AndIfNot} ${FileExists} "$2\*.*"
+    MessageBox MB_ICONEXCLAMATION "这个位置是文件，请选择一个文件夹。"
+    Abort
+  ${EndIf}
+  StrCpy $INSTDIR "$2"
+  ; 卸载后可能还留有用户视频。重装只拦截会覆盖的同名文件和目录。
+  ${If} $INSTDIR != $OldDir
+    ${If} ${FileExists} "$INSTDIR\TreePlay.exe"
+    ${OrIf} ${FileExists} "$INSTDIR\Uninstall.exe"
+    ${OrIf} ${FileExists} "$INSTDIR\GPUI.txt"
+    ${OrIf} ${FileExists} "$INSTDIR\Shaders"
+    ${OrIf} ${FileExists} "$INSTDIR\Demo"
+      MessageBox MB_ICONEXCLAMATION "此目录包含同名程序文件或文件夹，请选择其他安装位置。"
+      Abort
+    ${EndIf}
+  ${EndIf}
+  ${If} $OldDir != ""
+    !insertmacro CheckPlayer "$OldDir"
+  ${EndIf}
   ClearErrors
 FunctionEnd
 
-Function BeginInstall
+!macro ProgressPage Prefix Status
+Function ${Prefix}BeginInstall
   ; 最后一页默认沿用关闭按钮文字，安装时单独覆盖这个禁用按钮。
-  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装中…"
+  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:${Status}"
   ShowWindow $mui.Button.Cancel ${SW_HIDE}
 FunctionEnd
 
-Function FinishInstall
+Function ${Prefix}FinishInstall
   ${If} ${Abort}
     ShowWindow $mui.Button.Next ${SW_HIDE}
     ShowWindow $mui.Button.Cancel ${SW_SHOW}
@@ -209,6 +264,9 @@ Function FinishInstall
   SendMessage $mui.InstFilesPage.ProgressBar ${PBM_SETPOS} $0 0
   SendMessage $mui.InstFilesPage.Text ${WM_SETTEXT} 0 "STR:100%"
 FunctionEnd
+!macroend
+!insertmacro ProgressPage "" "安装中…"
+!insertmacro ProgressPage "un." "卸载中…"
 
 ; 只给过快的步骤补足阅读时间，进度由 NSIS 按实际执行的指令更新。
 !macro StartStep Message
@@ -297,6 +355,7 @@ Section
 SectionEnd
 
 Section "Uninstall"
+  SetDetailsPrint none
   ReadRegStr $0 HKCU "${UninstallKey}" "InstallLocation"
   ${If} $0 == $INSTDIR
     Delete "$SMPROGRAMS\TreePlay Preview.lnk"
