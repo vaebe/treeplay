@@ -1,25 +1,21 @@
 #[cfg(windows)]
 use super::layout::fit_video;
 #[cfg(target_os = "macos")]
-use super::layout::video_sizes;
+use super::layout::stage_size;
 use super::{HUD, Player, TEXT, Tree, button, icon};
 use gpui::{prelude::*, *};
 
 impl Player {
     #[cfg(target_os = "macos")]
     fn update_video(&self, window: &Window) {
-        let (stage, fit, surface) = video_sizes(
-            window.viewport_size(),
-            self.sidebar_width(window),
-            self.state.aspect,
-        );
+        let stage = stage_size(window.viewport_size(), self.sidebar_width(window));
         // 只有收起侧栏时才需要遮住上一帧的文件树。展开时让文件名提示覆盖视频。
         let foreground = !self.layout.visible
             && self.current.is_some()
             && !self.state.failed
             && !self.hud.visible()
             && self.error.is_none();
-        self.video.resize(stage, fit, surface, foreground);
+        self.video.resize(stage, foreground);
     }
 
     #[cfg(windows)]
@@ -98,7 +94,7 @@ impl Player {
                 );
             }
         } else if self.state.failed {
-            stage = stage.child("无法播放，请检查文件或视频编码");
+            stage = stage.child("系统无法播放此视频，请检查文件或编码");
         } else {
             let canvas_view = div()
                 .id("canvas")

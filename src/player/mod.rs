@@ -86,25 +86,6 @@ impl Player {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>, video: Video) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
-        // 解码器发来新帧才唤醒界面。接收端不持有播放器，窗口关闭后自动结束。
-        #[cfg(windows)]
-        {
-            let frames = video.frames.clone();
-            cx.spawn(async move |this, cx| {
-                while let Ok(frame) = frames.recv().await {
-                    if this
-                        .update(cx, |p, cx| {
-                            p.next_frame = Some(frame);
-                            cx.notify();
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
         Self {
             state: Default::default(),
             #[cfg(windows)]
@@ -181,14 +162,16 @@ impl Player {
         cx.notify();
     }
 
-    // 进度条隐藏时仅在播放状态或画面比例改变时重绘。暂停和定位稳定后停止轮询。
+    // 进度条隐藏时忽略纯时间更新。暂停和定位稳定后停止轮询。
     fn sync_playback(&mut self, cx: &mut Context<Self>) {
         self.state = self.video.state();
         cx.notify();
         self.progress = Some(cx.spawn(async move |this, cx| {
             let mut settled = None;
+            // Windows 需取新帧交给 GPUI，Mac 的画面由 AVPlayerLayer 独立刷新。
+            let interval = Duration::from_millis(if cfg!(windows) { 16 } else { 100 });
             loop {
-                Timer::after(Duration::from_millis(100)).await;
+                Timer::after(interval).await;
                 let again = this.update(cx, |p, cx| {
                     let state = p.video.state();
                     let redraw = state != p.state
@@ -196,6 +179,13 @@ impl Player {
                             || state.playing != p.state.playing
                             || state.aspect != p.state.aspect
                             || state.failed != p.state.failed);
+                    #[cfg(windows)]
+                    let redraw = if let Some(frame) = p.video.frame() {
+                        p.next_frame = Some(frame);
+                        true
+                    } else {
+                        redraw
+                    };
                     p.state = state;
                     if redraw {
                         cx.notify()

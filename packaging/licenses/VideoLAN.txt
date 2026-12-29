@@ -1,7 +1,0 @@
-TreePlay dynamically loads LibVLC and includes unmodified VLC libraries and
-playback plugins from VideoLAN VLC 3.0.24. Copyright VideoLAN and contributors.
-The library and plugins retain their respective licenses. See COPYING.LIB
-(LGPL 2.1) and COPYING.txt (GPL 2) in this directory.
-Binary distributions: https://download.videolan.org/pub/videolan/vlc/3.0.24/
-Source archive: https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz
-Upstream source and build instructions: https://code.videolan.org/videolan/vlc/-/tree/3.0.24

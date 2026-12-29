@@ -2,9 +2,19 @@ fn main() {
     let target = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     if target == "macos" {
         println!("cargo:rerun-if-changed=src/window.m");
-        cc::Build::new().file("src/window.m").compile("window");
-        println!("cargo:rustc-link-lib=framework=AppKit");
-        println!("cargo:rustc-link-arg=-Wl,-rpath,@executable_path/lib");
+        cc::Build::new()
+            .file("src/window.m")
+            .flag("-fobjc-arc")
+            .compile("window");
+        for framework in [
+            "AppKit",
+            "AVFoundation",
+            "QuartzCore",
+            "CoreMedia",
+            "CoreVideo",
+        ] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
     }
     #[cfg(windows)]
     if target == "windows" {

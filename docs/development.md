@@ -14,27 +14,31 @@ cargo test --release --locked
 open target/TreePlay.app
 ```
 
-[打包脚本](../package.sh) 为当前 CPU 架构生成应用和 DMG。已有对应架构的 VLC 官方磁盘映像时，可以用环境变量 `VLC_DMG` 指定本地文件。设置了 `CARGO_TARGET_DIR` 时，应用位于该目录下。
+[打包脚本](../package.sh) 为当前 CPU 架构生成应用和 DMG。设置了 `CARGO_TARGET_DIR` 时，应用位于该目录下。
 
 ## Windows x64
 
-准备 PowerShell 7、Rust 的 `x86_64-pc-windows-msvc` 工具链、MSVC、包含 `fxc.exe` 的 Windows SDK 和 Inno Setup 6。
+准备 PowerShell 7、Rust 1.98 或更高版本的 `x86_64-pc-windows-msvc` 工具链、MSVC、包含 `fxc.exe` 的 Windows SDK 和 Inno Setup 6。
 
 ```powershell
 ./packaging/windows.ps1
 ```
 
-构建完成后，运行 `dist/` 下的 `TreePlay-<版本号>-Windows-x64-Setup.exe`。[脚本](../packaging/windows.ps1) 会定位 SDK 中的着色器编译器。GitHub Actions 还会运行单元测试并静默试装，检查主程序、解码库和插件索引。
+构建完成后，运行 `dist/` 下的 `TreePlay-<版本号>-Windows-x64-Setup.exe`。[脚本](../packaging/windows.ps1) 会定位 SDK 中的着色器编译器。GitHub Actions 还会运行单元测试并静默试装，检查主程序是否安装成功。
 
-## 运行库与验证
+## 播放与验证
 
-首次打包会下载 VideoLAN 官方 VLC 3.0.24，校验 SHA-256 并生成插件索引。两个平台都用[项目样片](../tests/assets/样片.mp4)检查时长、播放进度和视频帧。直接运行 `cargo run` 时，默认输出目录缺少随包分发的运行库。验证播放请使用打包后的应用。
+macOS 用 AVPlayer 播放，AVPlayerLayer 直接显示画面。Windows 通过 viso-media 调用 Media Foundation，将最新一帧交给 GPUI 显示。Windows 会按原始分辨率解码，上传到 GPUI 的画面长边最多为 1920 像素。两端都依赖系统的解码能力，打包时无需下载额外的播放器。
 
-文件树在后台读取展开的目录，只绘制可见行。macOS 使用原生视频视图，LibVLC 可按编码选用 VideoToolbox。Windows 将最新一帧交给 GPUI，队列容量为一帧，显示帧长边上限为 1920 像素。更高分辨率的视频仍需解码，显示时会缩小。
+开发时可以直接运行 `cargo run --release --locked`。两个平台的打包脚本都会用[项目样片](../tests/assets/样片.mp4)检查时长、播放进度和视频帧。样片没有音轨，验证声音、音量和倍速时请另用带 AAC 音轨的 H.264 MP4。也可以单独运行解码检查。
+
+```sh
+cargo run --release --locked --example check -- tests/assets/样片.mp4
+```
 
 ## 发布安装包
 
-[TreePlay installers](../.github/workflows/release.yml) 分别构建 Apple 芯片、Intel 芯片和 Windows x64 的安装包。发布前核对 [VideoLAN 许可和源码信息](../packaging/licenses/VideoLAN.txt)。当前 macOS 构建使用本机临时签名，尚未公证。Windows 安装包未签名。
+[TreePlay installers](../.github/workflows/release.yml) 分别构建 Apple 芯片、Intel 芯片和 Windows x64 的安装包。当前 macOS 构建使用本机临时签名，尚未公证。Windows 安装包未签名。
 
 1. **试打包**　在仓库中启用 Actions，确认默认分支包含工作流。选择 Actions → TreePlay installers → Run workflow。安装包保存在本次运行的 Artifacts 中，不会创建或修改 Release。
 2. **准备版本**　同步 `Cargo.toml`、`Cargo.lock` 和 `Info.plist` 中的应用版本，递增 `CFBundleVersion`。确认发布标签指向包含工作流的提交。

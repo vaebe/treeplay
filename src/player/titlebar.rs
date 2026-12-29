@@ -21,14 +21,14 @@ impl Player {
             .on_mouse_down(MouseButton::Left, |e, w, _| {
                 if e.click_count == 2 {
                     w.titlebar_double_click();
-                    return;
-                }
-                #[cfg(target_os = "macos")]
-                {
-                    unsafe extern "C" {
-                        fn treeplay_drag_window();
+                } else {
+                    #[cfg(target_os = "macos")]
+                    {
+                        unsafe extern "C" {
+                            fn treeplay_drag_window();
+                        }
+                        unsafe { treeplay_drag_window() }
                     }
-                    unsafe { treeplay_drag_window() }
                 }
             })
             .child(img(self.logo.clone()).size(px(23.)).flex_shrink_0())
