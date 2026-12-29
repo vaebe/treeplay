@@ -90,6 +90,11 @@ impl Player {
 
     pub(super) fn set_hud(&mut self, next: Hud, cx: &mut Context<Self>) {
         let previous = std::mem::replace(&mut self.hud, next);
+        // 隐藏时 Mac 只做低频检查。唤起控制栏时立刻取最新时间并恢复进度刷新。
+        #[cfg(target_os = "macos")]
+        if !previous.visible() && next.visible() && self.state.playing {
+            self.sync_playback(cx);
+        }
         if previous.visible() != next.visible() {
             cx.notify();
         }

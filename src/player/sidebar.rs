@@ -64,16 +64,10 @@ impl Player {
         match tree {
             Ok(tree) => {
                 self.expanding.clear();
-                self.progress = None;
-                self.video.load(None, 1.);
-                self.state = Default::default();
+                self.stop_playback();
                 self.tree = Some(tree);
-                self.clear_video();
                 self.layout.requested = true;
                 self.reset_hud();
-                self.current = None;
-                self.set_title("TreePlay".into());
-                self.drag = None;
                 self.error = None;
                 self.scroll = UniformListScrollHandle::new();
             }

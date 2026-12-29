@@ -1,6 +1,7 @@
 mod controls;
 mod hud;
 mod layout;
+mod playback;
 mod sidebar;
 mod stage;
 mod titlebar;
@@ -10,14 +11,7 @@ use gpui::{prelude::*, *};
 use hud::Hud;
 use layout::SidebarLayout;
 pub(crate) use layout::default_size;
-use std::{
-    cell::Cell,
-    collections::HashMap,
-    path::PathBuf,
-    rc::Rc,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc};
 use treeplay::{
     tree::Tree,
     video::{self, Video},
@@ -122,36 +116,6 @@ impl Player {
         }
     }
 
-    fn clear_video(&mut self) {
-        #[cfg(windows)]
-        {
-            self.next_frame = None;
-            self.clear_frame = true;
-        }
-    }
-
-    fn play(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.drag = None;
-        self.clear_video();
-        self.video.load(Some(&path), SPEEDS[self.speed]);
-        self.set_title(
-            path.file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-                .into(),
-        );
-        self.current = Some(path);
-        self.sync_playback(cx);
-    }
-
-    fn toggle(&mut self, cx: &mut Context<Self>) {
-        if self.current.is_some() && !self.state.failed {
-            self.video.toggle();
-            self.sync_playback(cx);
-        }
-    }
-
     fn show_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.tree.is_none() {
             self.choose(cx);
@@ -160,49 +124,6 @@ impl Player {
         self.layout.requested = !self.layout.requested;
         self.reset_hud();
         cx.notify();
-    }
-
-    // 进度条隐藏时忽略纯时间更新。暂停和定位稳定后停止轮询。
-    fn sync_playback(&mut self, cx: &mut Context<Self>) {
-        self.state = self.video.state();
-        cx.notify();
-        self.progress = Some(cx.spawn(async move |this, cx| {
-            let mut settled = None;
-            // Windows 需取新帧交给 GPUI，Mac 的画面由 AVPlayerLayer 独立刷新。
-            let interval = Duration::from_millis(if cfg!(windows) { 16 } else { 100 });
-            loop {
-                Timer::after(interval).await;
-                let again = this.update(cx, |p, cx| {
-                    let state = p.video.state();
-                    let redraw = state != p.state
-                        && (p.hud.visible()
-                            || state.playing != p.state.playing
-                            || state.aspect != p.state.aspect
-                            || state.failed != p.state.failed);
-                    #[cfg(windows)]
-                    let redraw = if let Some(frame) = p.video.frame() {
-                        p.next_frame = Some(frame);
-                        true
-                    } else {
-                        redraw
-                    };
-                    p.state = state;
-                    if redraw {
-                        cx.notify()
-                    }
-                    if p.state.playing || p.state.pending {
-                        settled = None;
-                        true
-                    } else {
-                        settled.get_or_insert_with(Instant::now).elapsed()
-                            < Duration::from_millis(350)
-                    }
-                });
-                if !matches!(again, Ok(true)) {
-                    break;
-                }
-            }
-        }));
     }
 
     fn sidebar_width(&self, window: &Window) -> f32 {
