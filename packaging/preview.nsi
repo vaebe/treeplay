@@ -5,7 +5,7 @@ ManifestDPIAware true
 Name "TreePlay Preview"
 Caption "TreePlay 安装程序"
 InstallDir "$LOCALAPPDATA\TreePlay-Preview"
-OutFile "${OutputDir}/TreePlay-Preview-3-x64-Setup.exe"
+OutFile "${OutputDir}/TreePlay-Preview-4-x64-Setup.exe"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "TreePlay Preview"
 VIAddVersionKey "FileDescription" "TreePlay 预览版安装程序"
@@ -18,6 +18,8 @@ BrandingText " "
 
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
+!include "FileFunc.nsh"
+!define MUI_CUSTOMFUNCTION_GUIINIT ArrangeButtons
 !define MUI_ICON "TreePlay.ico"
 !define MUI_UNICON "TreePlay.ico"
 !define MUI_HEADER_TRANSPARENT_TEXT
@@ -26,24 +28,20 @@ BrandingText " "
 Var OldDir
 Var DesktopBox
 Var DesktopShortcut
-Var LaunchBox
+Var DirectoryBox
 Var HeadingFont
 Var Logo
 
-Page custom Welcome SaveOptions
-!define MUI_PAGE_HEADER_TEXT "安装位置"
-!define MUI_PAGE_HEADER_SUBTEXT "仅为当前用户安装 TreePlay Preview"
-!define MUI_DIRECTORYPAGE_TEXT_TOP "选择安装目录。若更换位置，新版安装成功后会自动移除原目录中的旧版程序。"
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckDirectory
-!insertmacro MUI_PAGE_DIRECTORY
+Page custom Options SaveOptions
 !define MUI_PAGE_HEADER_TEXT "正在安装 TreePlay"
 !define MUI_PAGE_HEADER_SUBTEXT "正在复制播放器和演示视频…"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FUNCTION_FULLWINDOW
-Page custom Complete Launch
+Page custom Complete
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
+SetFont "Microsoft YaHei UI" 9
 
 Function .onInit
   ; 前两版都只支持固定目录，从第三版起记住用户选择。
@@ -66,60 +64,93 @@ Function .onInit
   CreateFont $HeadingFont "Microsoft YaHei UI" 15 600
 FunctionEnd
 
-; 两个页面共用白底、应用图标和标题，底部保留系统导航按钮。
-Function Header
+; 交换系统按钮的位置，保留原有的默认按钮、键盘操作和 DPI 缩放。
+Function ArrangeButtons
+  System::Alloc 16
+  Pop $0
+  System::Call 'user32::GetWindowRect(p $mui.Button.Next, p r0)'
+  System::Call 'user32::ScreenToClient(p $HWNDPARENT, p r0)'
+  System::Call '*$0(i .r1, i .r2)'
+  System::Call 'user32::GetWindowRect(p $mui.Button.Cancel, p r0)'
+  System::Call 'user32::ScreenToClient(p $HWNDPARENT, p r0)'
+  System::Call '*$0(i .r3, i .r4)'
+  System::Free $0
+  ; SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+  System::Call 'user32::SetWindowPos(p $mui.Button.Next, p 0, i r3, i r4, i 0, i 0, i 0x15)'
+  System::Call 'user32::SetWindowPos(p $mui.Button.Cancel, p 0, i r1, i r2, i 0, i 0, i 0x15)'
+FunctionEnd
+
+Function CreatePage
   nsDialogs::Create 1044
   Pop $0
   SetCtlColors $0 202124 FFFFFF
+FunctionEnd
+
+Function Options
+  Call CreatePage
+  ${If} $OldDir == ""
+    StrCpy $1 "安装 TreePlay"
+    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装"
+  ${Else}
+    StrCpy $1 "更新 TreePlay"
+    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:更新"
+  ${EndIf}
   ${NSD_CreateIcon} 22u 24u 26u 26u ""
   Pop $0
+  SetCtlColors $0 "" FFFFFF
   ${NSD_SetIconFromInstaller} $0 $Logo
   ${NSD_CreateLabel} 55u 18u 250u 23u "$1"
   Pop $0
   SendMessage $0 ${WM_SETFONT} $HeadingFont 0
   SetCtlColors $0 161719 FFFFFF
-  ${NSD_CreateLabel} 56u 43u 245u 15u "预览版  ${Version}     ·     Windows x64"
+  ${NSD_CreateLabel} 56u 43u 245u 15u "预览版 ${Version}   ·   Windows x64"
   Pop $0
   SetCtlColors $0 60656F FFFFFF
-FunctionEnd
 
-Function ShowPage
-  Call muiPageLoadFullWindow
-  nsDialogs::Show
-  Call muiPageUnloadFullWindow
-  ${NSD_FreeIcon} $Logo
-FunctionEnd
-
-Function Welcome
-  ${If} $OldDir == ""
-    StrCpy $1 "安装 TreePlay"
-  ${Else}
-    StrCpy $1 "更新 TreePlay"
-  ${EndIf}
-  Call Header
-  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:下一步"
-  ${NSD_CreateLabel} 22u 78u 279u 30u "下一步可选择安装位置。安装完成后，可以从开始菜单打开 TreePlay Preview。"
+  ${NSD_CreateLabel} 22u 73u 280u 13u "安装位置"
   Pop $0
   SetCtlColors $0 30343B FFFFFF
+  ${NSD_CreateDirRequest} 22u 89u 224u 16u "$INSTDIR"
+  Pop $DirectoryBox
+  ${NSD_CreateBrowseButton} 252u 88u 55u 18u "浏览…"
+  Pop $0
+  ${NSD_OnClick} $0 Browse
   ${NSD_CreateCheckbox} 22u 125u 260u 18u "创建桌面快捷方式"
   Pop $DesktopBox
   SetCtlColors $DesktopBox 202124 FFFFFF
   ${NSD_SetState} $DesktopBox $DesktopShortcut
   Call ShowPage
+  ${NSD_FreeIcon} $Logo
+FunctionEnd
+
+Function Browse
+  Pop $0
+  ${NSD_GetText} $DirectoryBox $1
+  nsDialogs::SelectFolderDialog "选择安装位置" "$1"
+  Pop $0
+  ${If} $0 != error
+    ${NSD_SetText} $DirectoryBox "$0"
+  ${EndIf}
 FunctionEnd
 
 Function SaveOptions
   ${NSD_GetState} $DesktopBox $DesktopShortcut
-FunctionEnd
-
-Function CheckDirectory
-  ; 不往别的程序或用户文件所在目录写入卸载器。
-  GetFullPathName $0 "$INSTDIR"
-  ${If} $0 == ""
-    MessageBox MB_ICONEXCLAMATION "请选择有效的安装目录。"
+  ${NSD_GetText} $DirectoryBox $0
+  ; 自定义页需要自行拒绝相对路径和磁盘根目录。
+  ${GetRoot} "$0" $3
+  StrLen $1 "$3"
+  StrCpy $1 "$0" 1 $1
+  GetFullPathName $2 "$0"
+  ${If} $3 == ""
+  ${OrIf} $1 != "\"
+  ${OrIf} $2 == ""
+  ${OrIf} $2 == "$3"
+  ${OrIf} $2 == "$3\"
+    MessageBox MB_ICONEXCLAMATION "请指定完整的安装目录，例如 D:\TreePlay-Preview。"
     Abort
   ${EndIf}
-  StrCpy $INSTDIR "$0"
+  StrCpy $INSTDIR "$2"
+  ; 不往别的程序或用户文件所在目录写入卸载器。
   ${If} $INSTDIR != $OldDir
     FindFirst $0 $1 "$INSTDIR\*"
     ${While} $1 != ""
@@ -146,23 +177,21 @@ Function CheckDirectory
 FunctionEnd
 
 Function Complete
-  StrCpy $1 "TreePlay 已安装"
-  Call Header
+  Call CreatePage
+  ShowWindow $mui.Button.Back ${SW_HIDE}
+  ShowWindow $mui.Button.Cancel ${SW_HIDE}
   SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:完成"
-  ${NSD_CreateLabel} 22u 78u 280u 38u "打开视频文件夹，然后在右侧文件树中选择视频。$\r$\n安装目录下的 Demo 文件夹里有一段测试样片。"
+  nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_CENTER} 0 0 43% 100% 26u "安装完成"
   Pop $0
-  SetCtlColors $0 30343B FFFFFF
-  ${NSD_CreateCheckbox} 22u 134u 255u 17u "完成后打开 TreePlay"
-  Pop $LaunchBox
-  SetCtlColors $LaunchBox 202124 FFFFFF
+  SendMessage $0 ${WM_SETFONT} $HeadingFont 0
+  SetCtlColors $0 161719 FFFFFF
   Call ShowPage
 FunctionEnd
 
-Function Launch
-  ${NSD_GetState} $LaunchBox $0
-  ${If} $0 == ${BST_CHECKED}
-    Exec '"$INSTDIR\TreePlay.exe"'
-  ${EndIf}
+Function ShowPage
+  Call muiPageLoadFullWindow
+  nsDialogs::Show
+  Call muiPageUnloadFullWindow
 FunctionEnd
 
 ; 迁移和卸载共用文件清单，只移除本程序的文件和空目录。
