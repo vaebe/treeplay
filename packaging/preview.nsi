@@ -5,7 +5,7 @@ ManifestDPIAware true
 Name "TreePlay Preview"
 Caption "TreePlay 安装程序"
 InstallDir "$LOCALAPPDATA\TreePlay-Preview"
-OutFile "${OutputDir}/TreePlay-Preview-5-x64-Setup.exe"
+OutFile "${OutputDir}/TreePlay-Preview-6-x64-Setup.exe"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "TreePlay Preview"
 VIAddVersionKey "FileDescription" "TreePlay 预览版安装程序"
@@ -15,7 +15,7 @@ AllowSkipFiles off
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText " "
-MiscButtonText "上一步" "完成" "取消" "完成"
+MiscButtonText "上一步" "下一步" "取消" "完成"
 AutoCloseWindow false
 
 !include "MUI2.nsh"
@@ -33,10 +33,14 @@ Var DesktopShortcut
 Var DirectoryBox
 Var HeadingFont
 Var Logo
+Var StepStarted
 
 Page custom Options SaveOptions
 !define MUI_PAGE_HEADER_TEXT "正在安装 TreePlay"
-!define MUI_PAGE_HEADER_SUBTEXT "正在复制播放器和演示视频…"
+!define MUI_PAGE_HEADER_SUBTEXT "请稍候，安装完成后即可使用。"
+!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "安装完成"
+!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "点击「完成」关闭安装程序。"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW BeginInstall
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE FinishInstall
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FUNCTION_FULLWINDOW
@@ -188,10 +192,43 @@ Function SaveOptions
   ClearErrors
 FunctionEnd
 
-Function FinishInstall
-  ; 失败时保留“取消”供用户退出。
-  IfAbort +2
+Function BeginInstall
+  ; 最后一页默认沿用关闭按钮文字，安装时单独覆盖这个禁用按钮。
+  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装中…"
   ShowWindow $mui.Button.Cancel ${SW_HIDE}
+FunctionEnd
+
+Function FinishInstall
+  ${If} ${Abort}
+    ShowWindow $mui.Button.Next ${SW_HIDE}
+    ShowWindow $mui.Button.Cancel ${SW_SHOW}
+    Return
+  ${EndIf}
+  ; 复用原进度页，NSIS 随后会启用最右侧的“完成”按钮。
+  SendMessage $mui.InstFilesPage.ProgressBar ${PBM_GETRANGE} 0 0 $0
+  SendMessage $mui.InstFilesPage.ProgressBar ${PBM_SETPOS} $0 0
+  SendMessage $mui.InstFilesPage.Text ${WM_SETTEXT} 0 "STR:100%"
+FunctionEnd
+
+; 只给过快的步骤补足阅读时间，进度由 NSIS 按实际执行的指令更新。
+!macro StartStep Message
+  ${IfNot} ${Silent}
+    SendMessage $mui.InstFilesPage.Text ${WM_SETTEXT} 0 "STR:${Message}"
+    System::Call 'kernel32::GetTickCount() i.r0'
+    StrCpy $StepStarted $0
+  ${EndIf}
+!macroend
+
+Function FinishStep
+  IfSilent done
+  System::Call 'kernel32::GetTickCount() i.r0'
+  IntOp $0 $0 - $StepStarted
+  ${If} $0 >= 0
+  ${AndIf} $0 < 500
+    IntOp $0 500 - $0
+    Sleep $0
+  ${EndIf}
+  done:
 FunctionEnd
 
 ; 迁移和卸载共用文件清单，只移除本程序的文件和空目录。
@@ -211,6 +248,7 @@ FunctionEnd
 
 Section
   SetDetailsPrint none
+  !insertmacro StartStep "正在复制播放器和演示视频…"
   ClearErrors
   SetOutPath "$INSTDIR"
   File "${StageDir}/TreePlay.exe"
@@ -223,6 +261,10 @@ Section
   ${If} ${Errors}
     Abort "文件复制失败，请检查目录权限和磁盘空间。"
   ${EndIf}
+  Call FinishStep
+
+  !insertmacro StartStep "正在设置快捷方式…"
+  ClearErrors
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\TreePlay Preview.lnk" "$INSTDIR\TreePlay.exe"
   ${If} $DesktopShortcut == ${BST_CHECKED}
@@ -241,8 +283,12 @@ Section
     Abort "安装未完成。请检查安装位置和写入权限。"
   ${EndIf}
 
+  Call FinishStep
   ${If} $OldDir != ""
   ${AndIf} $OldDir != $INSTDIR
+    ${IfNot} ${Silent}
+      SendMessage $mui.InstFilesPage.Text ${WM_SETTEXT} 0 "STR:正在清理旧版程序…"
+    ${EndIf}
     !insertmacro RemovePlayer "$OldDir"
     ${If} ${FileExists} "$OldDir\TreePlay.exe"
       MessageBox MB_ICONEXCLAMATION "新版已安装，但旧程序未能移除：$OldDir"
