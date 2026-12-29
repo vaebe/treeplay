@@ -1,0 +1,7 @@
+/target/
+.DS_Store
+/*.app/
+/*.dmg
+/*.zip
+
+/dist/
