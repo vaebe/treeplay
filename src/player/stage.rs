@@ -95,6 +95,10 @@ impl Player {
             }
         } else if self.state.failed {
             stage = stage.child("系统无法播放此视频，请检查文件或编码");
+            #[cfg(windows)]
+            if !self.layout.visible {
+                stage = stage.child(self.sidebar_button(cx));
+            }
         } else {
             let canvas_view = div()
                 .id("canvas")

@@ -4,6 +4,7 @@ mod layout;
 mod playback;
 mod sidebar;
 mod stage;
+#[cfg(target_os = "macos")]
 mod titlebar;
 
 use crate::{Close, Open, Toggle, icons::icon};
@@ -21,7 +22,8 @@ const TEXT: u32 = 0xf2f2f2;
 const MUTED: u32 = 0xa1a1a4;
 const PANEL: u32 = 0x181818;
 const SPEEDS: [f32; 6] = [1., 1.25, 1.5, 1.75, 2., 0.75];
-const TOP: f32 = 45.;
+// Windows 的系统标题栏在客户区外，只有 macOS 需要为自绘标题栏留空间。
+const TOP: f32 = if cfg!(windows) { 0. } else { 45. };
 const HUD: f32 = 80.;
 
 #[derive(PartialEq, Copy, Clone)]
@@ -116,6 +118,11 @@ impl Player {
         }
     }
 
+    pub(super) fn set_title(&mut self, title: SharedString) {
+        self.title = title;
+        self.title_changed = true;
+    }
+
     fn show_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.tree.is_none() {
             self.choose(cx);
@@ -178,7 +185,7 @@ impl Render for Player {
                 self.tree.as_ref().filter(|_| self.layout.visible),
                 |b, tree| b.child(self.sidebar(tree, window, cx)),
             );
-        div()
+        let app = div()
             .id("app")
             .track_focus(&self.focus)
             .size_full()
@@ -191,8 +198,9 @@ impl Render for Player {
             .on_action(|_: &Close, w, _| w.remove_window())
             .on_mouse_move(cx.listener(Self::pointer_moved))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::finish_drag))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_drag))
-            .child(self.titlebar(cx))
-            .child(content)
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_drag));
+        #[cfg(target_os = "macos")]
+        let app = app.child(self.titlebar(cx));
+        app.child(content)
     }
 }

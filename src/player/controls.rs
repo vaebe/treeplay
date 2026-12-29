@@ -165,6 +165,8 @@ impl Player {
             .child(div().flex_1())
             .child(speed)
             .child(volume);
+        #[cfg(windows)]
+        let tools = tools.when(!self.layout.visible, |b| b.child(self.sidebar_button(cx)));
         div()
             .id("hud")
             .absolute()

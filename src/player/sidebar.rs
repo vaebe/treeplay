@@ -116,6 +116,16 @@ impl Player {
         cx.notify();
     }
 
+    #[cfg(windows)]
+    pub(super) fn sidebar_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        button("sidebar")
+            .w(px(30.))
+            .h(px(28.))
+            .flex_shrink_0()
+            .child(icon("sidebar", 18., TEXT))
+            .on_click(cx.listener(|p, _, _, cx| p.show_sidebar(cx)))
+    }
+
     pub(super) fn sidebar(
         &self,
         tree: &Tree,
@@ -124,7 +134,8 @@ impl Player {
     ) -> impl IntoElement {
         let width = self.sidebar_width(window);
         let name = tree.root_name();
-        let (short, cut) = fit_name(&name, width - 141., 16., window);
+        let reserved = if cfg!(windows) { 180. } else { 141. };
+        let (short, cut) = fit_name(&name, width - reserved, 16., window);
         let header = div()
             .flex()
             .items_center()
@@ -160,6 +171,8 @@ impl Player {
                     .child("打开文件夹")
                     .on_click(cx.listener(|this, _, _, cx| this.choose(cx))),
             );
+        #[cfg(windows)]
+        let header = header.child(self.sidebar_button(cx));
         let rows = uniform_list(
             "files",
             tree.rows.len(),

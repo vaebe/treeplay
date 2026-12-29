@@ -46,7 +46,7 @@ fn main() {
             window_background: WindowBackgroundAppearance::Transparent,
             titlebar: Some(TitlebarOptions {
                 title: Some("TreePlay".into()),
-                appears_transparent: true,
+                appears_transparent: cfg!(target_os = "macos"),
                 traffic_light_position: Some(point(px(16.), px(16.))),
             }),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
