@@ -1,0 +1,91 @@
+name: TreePlay installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-arm64
+            runner: macos-15
+            pattern: dist/*-macOS-arm64.dmg
+          - platform: macOS-x86_64
+            runner: macos-15-intel
+            pattern: dist/*-macOS-x86_64.dmg
+          - platform: Windows-x64
+            runner: windows-2022
+            pattern: dist/*-Windows-x64-Setup.exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Use stable Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc -V
+      - name: Check Metal compiler
+        if: runner.os == 'macOS'
+        run: |
+          if ! xcrun -sdk macosx metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun -sdk macosx metal --version
+      - name: Test macOS
+        if: runner.os == 'macOS'
+        run: cargo test --release --locked -j 3
+      - name: Build and verify DMG
+        if: runner.os == 'macOS'
+        run: ./package.sh
+      - name: Build and test Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          ./packaging/windows.ps1
+      - name: Save installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: TreePlay-${{ matrix.platform }}
+          path: ${{ matrix.pattern }}
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: TreePlay-*
+          merge-multiple: true
+          path: installers
+      - name: Attach all installers to the triggering release
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          files=(*-macOS-arm64.dmg *-macOS-x86_64.dmg *-Windows-x64-Setup.exe)
+          test "${#files[@]}" -eq 3
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release upload "$TAG" "${files[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
