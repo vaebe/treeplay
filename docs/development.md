@@ -18,13 +18,23 @@ open target/TreePlay.app
 
 ## Windows x64
 
-准备 PowerShell 7、Rust 1.98 或更高版本的 `x86_64-pc-windows-msvc` 工具链、MSVC、包含 `fxc.exe` 的 Windows SDK 和 Inno Setup 6。
+准备 PowerShell 7、Rust 1.98 或更高版本的 `x86_64-pc-windows-msvc` 工具链、MSVC、包含 `fxc.exe` 和 `mt.exe` 的 Windows SDK 和 Inno Setup 6。
 
 ```powershell
 ./packaging/windows.ps1
 ```
 
-构建完成后，运行 `dist/` 下的 `TreePlay-<版本号>-Windows-x64-Setup.exe`。[脚本](../packaging/windows.ps1) 会定位 SDK 中的着色器编译器。GitHub Actions 还会运行单元测试并静默试装，检查主程序是否安装成功。
+构建完成后，运行 `dist/` 下的 `TreePlay-<版本号>-Windows-x64-Setup.exe`。[脚本](../packaging/windows.ps1) 会编译着色器，并从最终的 TreePlay.exe 读回清单，检查 TaskDialogIndirect 需要的 Common Controls v6 声明。GitHub Actions 还会运行单元测试并静默试装，检查主程序是否安装成功。
+
+### 本地 Windows 预览包
+
+[预览安装脚本](../packaging/preview.nsi) 使用 NSIS 3，安装在当前用户的 `%LOCALAPPDATA%\TreePlay-Preview`，独立于正式版。仅用于带外置着色器的测试构建。交叉编译时，`build.rs` 用 Zig 的资源编译器将应用图标和清单一起链接，环境变量 `ZIG` 可以指定它的路径。
+
+准备一个独立的暂存目录，放入 `TreePlay.exe`、`GPUI.txt`（许可与改动说明）和 `Shaders` 文件夹。预览版 GPUI 需要从可执行文件旁的 `Shaders` 目录读取 `shaders.hlsl`、`color_text_raster.hlsl` 和 `alpha_correction.hlsl`。GPUI 0.2.2 的默认调试构建使用源码目录，无法直接移到另一台机器运行。使用绝对路径指定已存在的暂存目录和输出目录。
+
+```sh
+makensis -INPUTCHARSET UTF8 -DVersion=0.2.3 -DStageDir="$stage" -DOutputDir="$output" packaging/preview.nsi
+```
 
 ## 播放与验证
 

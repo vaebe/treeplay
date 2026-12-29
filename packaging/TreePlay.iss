@@ -12,6 +12,8 @@ OutputBaseFilename=TreePlay-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
+DisableWelcomePage=yes
+DisableDirPage=no
 DisableProgramGroupPage=yes
 CloseApplications=yes
 
@@ -20,3 +22,6 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 
 [Icons]
 Name: "{userprograms}\TreePlay"; Filename: "{app}\TreePlay.exe"
+
+[Run]
+Filename: "{app}\TreePlay.exe"; Description: "{cm:LaunchProgram,TreePlay}"; Flags: nowait postinstall skipifsilent unchecked
