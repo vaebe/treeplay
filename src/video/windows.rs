@@ -1,4 +1,4 @@
-use super::State;
+use super::{State, pixels};
 use gpui::RenderImage;
 use std::{
     path::Path,
@@ -121,52 +121,28 @@ impl Video {
 
     pub fn frame(&mut self) -> Option<Arc<RenderImage>> {
         let frame = self.player.as_mut()?.frame()?;
-        // 限制上传到 GPUI 的纹理大小。大帧复用读回缓冲区，普通帧直接交给 GPUI。
-        let (width, height) = scaled_size(frame.width, frame.height);
-        let mut image = if (width, height) != (frame.width, frame.height) {
-            if !frame.copy_rgba(&mut self.large_frame) {
-                return None;
-            }
-            let source = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(
-                frame.width,
-                frame.height,
-                self.large_frame.as_slice(),
-            )?;
-            image::imageops::resize(&source, width, height, image::imageops::FilterType::Nearest)
+        let source = (frame.width, frame.height);
+        let target = pixels::scaled_size(frame.width, frame.height);
+        let mut bytes = Vec::new();
+        let buffer = if target == source {
+            &mut bytes
         } else {
-            let mut pixels = Vec::new();
-            if !frame.copy_rgba(&mut pixels) {
-                return None;
-            }
-            image::RgbaImage::from_raw(frame.width, frame.height, pixels)?
+            &mut self.large_frame
         };
-        self.seeking = None;
-        // GPUI 使用 BGRA，系统解码器输出的第四个字节可能未设置。
-        for pixel in image.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2);
-            pixel[3] = 255;
+        if !frame.copy_rgba(buffer) {
+            return None;
         }
+        self.seeking = None;
+        if target == source {
+            pixels::convert_in_place(&mut bytes);
+        } else {
+            bytes = pixels::downsample_bgra(&self.large_frame, source, target);
+        }
+        let image = image::RgbaImage::from_raw(target.0, target.1, bytes)?;
         Some(Arc::new(RenderImage::new(vec![image::Frame::new(image)])))
     }
 
     pub fn has_frame(&mut self) -> bool {
         self.frame().is_some()
-    }
-}
-
-fn scaled_size(w: u32, h: u32) -> (u32, u32) {
-    let factor = (1920.0 / f64::from(w.max(h))).min(1.);
-    let scale = |n| (f64::from(n) * factor).round().max(1.) as u32;
-    (scale(w), scale(h))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn dimensions_preserve_aspect_ratio() {
-        assert_eq!(scaled_size(3840, 2160), (1920, 1080));
-        assert_eq!(scaled_size(1080, 1920), (1080, 1920));
-        assert_eq!(scaled_size(641, 359), (641, 359));
     }
 }

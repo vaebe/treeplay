@@ -3,6 +3,8 @@
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::Video;
+#[cfg(any(windows, test))]
+mod pixels;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
