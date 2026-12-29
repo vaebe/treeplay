@@ -11,6 +11,18 @@ fn clock(seconds: f64) -> String {
 }
 
 impl Player {
+    fn set_volume(&mut self, volume: f32, cx: &mut Context<Self>) {
+        if volume == self.volume {
+            return;
+        }
+        self.volume = volume;
+        if volume > 0. {
+            self.last_volume = volume;
+        }
+        self.video.volume(volume);
+        cx.notify();
+    }
+
     pub(super) fn drag_to(&mut self, x: Pixels, cx: &mut Context<Self>) {
         let Some(kind) = self.drag else { return };
         let area = if kind == Drag::Seek {
@@ -22,16 +34,13 @@ impl Player {
             return;
         }
         let ratio = (f32::from(x - area.origin.x) / f32::from(area.size.width)).clamp(0., 1.);
-        if kind == Drag::Volume {
-            self.volume = ratio;
-            if ratio > 0. {
-                self.last_volume = ratio;
+        match kind {
+            Drag::Volume => self.set_volume(ratio, cx),
+            Drag::Seek => {
+                self.preview = f64::from(ratio) * self.state.duration;
+                cx.notify();
             }
-            self.video.volume(ratio);
-        } else {
-            self.preview = f64::from(ratio) * self.state.duration;
         }
-        cx.notify();
     }
 
     pub(super) fn finish_drag(
@@ -49,7 +58,6 @@ impl Player {
             self.sync_playback(cx);
         }
         self.update_hud(e.position, window, cx);
-        cx.notify();
     }
 
     fn slider(&self, kind: Drag, ratio: f32, cx: &mut Context<Self>) -> impl IntoElement {
@@ -134,9 +142,8 @@ impl Player {
                 button("sound-button")
                     .w(px(30.))
                     .on_click(cx.listener(|p, _, _, cx| {
-                        p.volume = if p.volume == 0. { p.last_volume } else { 0. };
-                        p.video.volume(p.volume);
-                        cx.notify()
+                        let volume = if p.volume == 0. { p.last_volume } else { 0. };
+                        p.set_volume(volume, cx);
                     }))
                     .child(icon(
                         if self.volume == 0. { "mute" } else { "sound" },

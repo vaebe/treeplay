@@ -2,7 +2,7 @@
 use super::layout::fit_video;
 #[cfg(target_os = "macos")]
 use super::layout::stage_size;
-use super::{HUD, Player, TEXT, Tree, button, icon};
+use super::{HUD, Player, TEXT, button, icon};
 use gpui::{prelude::*, *};
 
 impl Player {
@@ -58,7 +58,7 @@ impl Player {
                     .child(
                         self.tree
                             .as_ref()
-                            .map(Tree::root_name)
+                            .map(|tree| SharedString::new(tree.root_name()))
                             .unwrap_or_else(|| "TreePlay".into()),
                     ),
             );

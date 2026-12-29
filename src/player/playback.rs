@@ -1,7 +1,8 @@
 use super::{Player, SPEEDS};
 use gpui::{Context, Timer};
 use std::{
-    path::PathBuf,
+    path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use treeplay::video::State;
@@ -25,7 +26,7 @@ impl Player {
         }
     }
 
-    pub(super) fn play(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(super) fn play(&mut self, path: Arc<Path>, cx: &mut Context<Self>) {
         self.drag = None;
         self.clear_video();
         self.video.load(Some(&path), SPEEDS[self.speed]);

@@ -3,20 +3,21 @@ use std::{
     collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 pub struct Row {
-    pub path: std::sync::Arc<Path>,
-    pub name: String,
+    pub path: Arc<Path>,
+    pub name: Arc<str>,
     pub depth: usize,
     pub folder: bool,
     pub open: bool,
 }
 
 pub struct Tree {
-    root: PathBuf,
+    root_name: Arc<str>,
     pub rows: Vec<Row>,
-    expanded: HashSet<PathBuf>,
+    expanded: HashSet<Arc<Path>>,
 }
 
 // 比较连续数字时先比较位数，避免把第 10 集排在第 2 集前面。
@@ -46,26 +47,22 @@ fn natural(a: &str, b: &str) -> Ordering {
 
 // 只把这一支的路径和先前展开的子目录交给后台线程。
 pub struct Branch {
-    pub path: PathBuf,
+    pub path: Arc<Path>,
     depth: usize,
-    expanded: HashSet<PathBuf>,
+    expanded: HashSet<Arc<Path>>,
 }
 
 impl Tree {
-    pub fn root_name(&self) -> String {
-        self.root
-            .file_name()
-            .unwrap_or(self.root.as_os_str())
-            .to_string_lossy()
-            .into_owned()
+    pub fn root_name(&self) -> Arc<str> {
+        self.root_name.clone()
     }
 
     pub fn new(root: PathBuf) -> io::Result<Self> {
         let expanded = HashSet::new();
-        let mut rows = Vec::new();
-        append(&root, 0, &expanded, &mut rows)?;
+        let rows = read_rows(&root, 0, &expanded)?;
+        let name = root.file_name().unwrap_or(root.as_os_str());
         Ok(Self {
-            root,
+            root_name: name.to_string_lossy().into(),
             rows,
             expanded,
         })
@@ -94,7 +91,7 @@ impl Tree {
             .cloned()
             .collect();
         Branch {
-            path: row.path.to_path_buf(),
+            path: row.path.clone(),
             depth: row.depth + 1,
             expanded,
         }
@@ -109,7 +106,7 @@ impl Tree {
         else {
             return;
         };
-        self.expanded.insert(path.to_owned());
+        self.expanded.insert(self.rows[index].path.clone());
         self.rows[index].open = true;
         let start = index + 1;
         self.rows.splice(start..start, children);
@@ -134,9 +131,7 @@ impl Tree {
 
 impl Branch {
     pub fn read(&self) -> io::Result<Vec<Row>> {
-        let mut rows = Vec::new();
-        append(&self.path, self.depth, &self.expanded, &mut rows)?;
-        Ok(rows)
+        read_rows(&self.path, self.depth, &self.expanded)
     }
 }
 
@@ -147,16 +142,24 @@ fn is_video(path: &Path) -> bool {
     path.extension()
         .is_some_and(|ext| EXTENSIONS.iter().any(|name| ext.eq_ignore_ascii_case(name)))
 }
+
+fn read_rows(dir: &Path, depth: usize, expanded: &HashSet<Arc<Path>>) -> io::Result<Vec<Row>> {
+    let mut rows = Vec::new();
+    append(dir, depth, expanded, &mut rows)?;
+    Ok(rows)
+}
+
 fn append(
     dir: &Path,
     depth: usize,
-    expanded: &HashSet<PathBuf>,
+    expanded: &HashSet<Arc<Path>>,
     rows: &mut Vec<Row>,
 ) -> io::Result<()> {
     let mut children = vec![];
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let filename = entry.file_name();
+        let name = filename.to_string_lossy();
         if name.starts_with('.') {
             continue;
         }
@@ -167,10 +170,10 @@ fn append(
             continue;
         }
         children.push(Row {
-            name,
+            name: name.into(),
             depth,
             folder,
-            open: folder && expanded.contains(&path),
+            open: folder && expanded.contains(path.as_path()),
             path: path.into(),
         });
     }
@@ -179,13 +182,16 @@ fn append(
             .cmp(&a.folder)
             .then_with(|| natural(&a.name, &b.name))
     });
+    // 首次打开目录时直接返回排序后的行，不再分配第二份列表。
+    if rows.is_empty() && expanded.is_empty() {
+        *rows = children;
+        return Ok(());
+    }
     for row in children {
-        if row.open {
-            let child = row.path.clone();
-            rows.push(row);
-            append(&child, depth + 1, expanded, rows)?;
-        } else {
-            rows.push(row);
+        let child = row.open.then(|| row.path.clone());
+        rows.push(row);
+        if let Some(path) = child {
+            append(&path, depth + 1, expanded, rows)?;
         }
     }
     Ok(())
@@ -230,6 +236,10 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(&root, inner.join("loop"))?;
         let mut tree = Tree::new(root.clone())?;
+        assert_eq!(
+            tree.root_name().as_ref(),
+            root.file_name().unwrap().to_str().unwrap()
+        );
         assert_eq!(tree.rows.len(), 3);
         for path in [&first, &inner, &second] {
             tree.toggle(path)?;
@@ -237,7 +247,7 @@ mod tests {
         assert_eq!(
             tree.rows
                 .iter()
-                .map(|r| r.name.as_str())
+                .map(|r| r.name.as_ref())
                 .collect::<Vec<_>>(),
             [
                 "第一章",

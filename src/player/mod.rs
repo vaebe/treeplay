@@ -12,7 +12,7 @@ use gpui::{prelude::*, *};
 use hud::Hud;
 use layout::SidebarLayout;
 pub(crate) use layout::default_size;
-use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc};
+use std::{cell::Cell, collections::HashMap, path::Path, rc::Rc, sync::Arc};
 use treeplay::{
     tree::Tree,
     video::{self, Video},
@@ -45,11 +45,11 @@ pub(crate) struct Player {
     clear_frame: bool,
     progress: Option<Task<()>>,
     open_task: Option<Task<()>>,
-    expanding: HashMap<PathBuf, Task<()>>,
+    expanding: HashMap<Arc<Path>, Task<()>>,
     focus: FocusHandle,
     tree: Option<Tree>,
     layout: SidebarLayout,
-    current: Option<PathBuf>,
+    current: Option<Arc<Path>>,
     title: SharedString,
     title_changed: bool,
     error: Option<String>,
