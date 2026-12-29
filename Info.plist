@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>TreePlay</string>
+<key>CFBundleDisplayName</key><string>TreePlay</string>
+<key>CFBundleIdentifier</key><string>local.treeplay.mac</string>
+<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.2.2</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>TreePlay</string>
+<key>CFBundleIconFile</key><string>TreePlay.icns</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSDocumentsFolderUsageDescription</key><string>浏览你选择的文件夹并播放其中的视频。</string>
+<key>NSDownloadsFolderUsageDescription</key><string>浏览你选择的文件夹并播放其中的视频。</string>
+<key>NSDesktopFolderUsageDescription</key><string>浏览你选择的文件夹并播放其中的视频。</string>
+</dict></plist>
