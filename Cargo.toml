@@ -6,9 +6,10 @@ publish = false
 
 [dependencies]
 gpui = { version = "=0.2.2", default-features = false, features = ["font-kit"] }
+
+[target.'cfg(windows)'.dependencies]
 image = { version = "0.25", default-features = false }
-libloading = "0.8"
-async-channel = "2.5"
+viso-media = "0.3.0"
 
 [build-dependencies]
 cc = "1"

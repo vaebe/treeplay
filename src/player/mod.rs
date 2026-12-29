@@ -1,8 +1,10 @@
 mod controls;
 mod hud;
 mod layout;
+mod playback;
 mod sidebar;
 mod stage;
+#[cfg(target_os = "macos")]
 mod titlebar;
 
 use crate::{Close, Open, Toggle, icons::icon};
@@ -10,14 +12,7 @@ use gpui::{prelude::*, *};
 use hud::Hud;
 use layout::SidebarLayout;
 pub(crate) use layout::default_size;
-use std::{
-    cell::Cell,
-    collections::HashMap,
-    path::PathBuf,
-    rc::Rc,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, collections::HashMap, path::Path, rc::Rc, sync::Arc};
 use treeplay::{
     tree::Tree,
     video::{self, Video},
@@ -27,7 +22,8 @@ const TEXT: u32 = 0xf2f2f2;
 const MUTED: u32 = 0xa1a1a4;
 const PANEL: u32 = 0x181818;
 const SPEEDS: [f32; 6] = [1., 1.25, 1.5, 1.75, 2., 0.75];
-const TOP: f32 = 45.;
+// Windows 的系统标题栏在客户区外，只有 macOS 需要为自绘标题栏留空间。
+const TOP: f32 = if cfg!(windows) { 0. } else { 45. };
 const HUD: f32 = 80.;
 
 #[derive(PartialEq, Copy, Clone)]
@@ -49,11 +45,11 @@ pub(crate) struct Player {
     clear_frame: bool,
     progress: Option<Task<()>>,
     open_task: Option<Task<()>>,
-    expanding: HashMap<PathBuf, Task<()>>,
+    expanding: HashMap<Arc<Path>, Task<()>>,
     focus: FocusHandle,
     tree: Option<Tree>,
     layout: SidebarLayout,
-    current: Option<PathBuf>,
+    current: Option<Arc<Path>>,
     title: SharedString,
     title_changed: bool,
     error: Option<String>,
@@ -86,25 +82,6 @@ impl Player {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>, video: Video) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
-        // 解码器发来新帧才唤醒界面。接收端不持有播放器，窗口关闭后自动结束。
-        #[cfg(windows)]
-        {
-            let frames = video.frames.clone();
-            cx.spawn(async move |this, cx| {
-                while let Ok(frame) = frames.recv().await {
-                    if this
-                        .update(cx, |p, cx| {
-                            p.next_frame = Some(frame);
-                            cx.notify();
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
         Self {
             state: Default::default(),
             #[cfg(windows)]
@@ -141,34 +118,9 @@ impl Player {
         }
     }
 
-    fn clear_video(&mut self) {
-        #[cfg(windows)]
-        {
-            self.next_frame = None;
-            self.clear_frame = true;
-        }
-    }
-
-    fn play(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.drag = None;
-        self.clear_video();
-        self.video.load(Some(&path), SPEEDS[self.speed]);
-        self.set_title(
-            path.file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-                .into(),
-        );
-        self.current = Some(path);
-        self.sync_playback(cx);
-    }
-
-    fn toggle(&mut self, cx: &mut Context<Self>) {
-        if self.current.is_some() && !self.state.failed {
-            self.video.toggle();
-            self.sync_playback(cx);
-        }
+    pub(super) fn set_title(&mut self, title: SharedString) {
+        self.title = title;
+        self.title_changed = true;
     }
 
     fn show_sidebar(&mut self, cx: &mut Context<Self>) {
@@ -179,40 +131,6 @@ impl Player {
         self.layout.requested = !self.layout.requested;
         self.reset_hud();
         cx.notify();
-    }
-
-    // 进度条隐藏时仅在播放状态或画面比例改变时重绘。暂停和定位稳定后停止轮询。
-    fn sync_playback(&mut self, cx: &mut Context<Self>) {
-        self.state = self.video.state();
-        cx.notify();
-        self.progress = Some(cx.spawn(async move |this, cx| {
-            let mut settled = None;
-            loop {
-                Timer::after(Duration::from_millis(100)).await;
-                let again = this.update(cx, |p, cx| {
-                    let state = p.video.state();
-                    let redraw = state != p.state
-                        && (p.hud.visible()
-                            || state.playing != p.state.playing
-                            || state.aspect != p.state.aspect
-                            || state.failed != p.state.failed);
-                    p.state = state;
-                    if redraw {
-                        cx.notify()
-                    }
-                    if p.state.playing || p.state.pending {
-                        settled = None;
-                        true
-                    } else {
-                        settled.get_or_insert_with(Instant::now).elapsed()
-                            < Duration::from_millis(350)
-                    }
-                });
-                if !matches!(again, Ok(true)) {
-                    break;
-                }
-            }
-        }));
     }
 
     fn sidebar_width(&self, window: &Window) -> f32 {
@@ -267,7 +185,7 @@ impl Render for Player {
                 self.tree.as_ref().filter(|_| self.layout.visible),
                 |b, tree| b.child(self.sidebar(tree, window, cx)),
             );
-        div()
+        let app = div()
             .id("app")
             .track_focus(&self.focus)
             .size_full()
@@ -280,8 +198,9 @@ impl Render for Player {
             .on_action(|_: &Close, w, _| w.remove_window())
             .on_mouse_move(cx.listener(Self::pointer_moved))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::finish_drag))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_drag))
-            .child(self.titlebar(cx))
-            .child(content)
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_drag));
+        #[cfg(target_os = "macos")]
+        let app = app.child(self.titlebar(cx));
+        app.child(content)
     }
 }

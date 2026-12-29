@@ -19,7 +19,7 @@ TreePlay 保留你在电脑上整理好的目录结构。打开最外层的文�
 
 ## 安装
 
-在 GitHub 的 **Releases** 页面展开对应版本的 **Assets**，按系统选择安装包。TreePlay 自带播放组件，无需单独安装 VLC。
+在 GitHub 的 **Releases** 页面展开对应版本的 **Assets**，按系统选择安装包。TreePlay 使用系统自带的播放组件。
 
 - **macOS 13 及以上**　Apple 芯片选 `arm64.dmg`，Intel 芯片选 `x86_64.dmg`。打开 DMG，将 TreePlay 拖到「应用程序」。
 - **Windows x64**　下载文件名以 `Windows-x64-Setup.exe` 结尾的安装包，双击运行。安装包尚未签名，系统可能提示发布者未知。
@@ -55,13 +55,13 @@ TreePlay 尚未通过 Apple 公证。仅在确认安装包来源可信且未被�
 | 调整音量 | 拖动音量条，点击扬声器可静音或恢复 |
 | 查看全名 | 将鼠标停在文件树中显示不全的名称上 |
 
-**支持的格式**　MP4、M4V、MOV、MKV、WebM、AVI、WMV、TS、M2TS。实际能否播放取决于文件中的编码。
+**视频格式**　推荐 MP4（H.264 视频和 AAC 音频）。文件树也会列出 M4V、MOV、MKV、WebM、AVI、WMV、TS 和 M2TS。能否播放取决于系统对文件格式和音视频编码的支持。
 
 ## 开发
 
-TreePlay 使用 Rust、[GPUI](https://gpui.rs/) 和 LibVLC。安装稳定版 Rust 后，可在仓库根目录用 `cargo test --locked` 运行单元测试。
+TreePlay 使用 Rust 和 [GPUI](https://gpui.rs/)。安装稳定版 Rust 后，可在仓库根目录用 `cargo test --locked` 运行单元测试。
 
 - **macOS**　安装 Xcode 和 Metal 编译器，运行 `./package.sh`，然后用 `open target/TreePlay.app` 启动。
 - **Windows x64**　安装 MSVC、Windows SDK 和 Inno Setup 6，在 PowerShell 7 中运行 `./packaging/windows.ps1`。
 
-打包脚本会准备播放运行库、验证样片解码，并将安装包写入 `dist/`。详见[构建与发布指南](docs/development.md)。
+打包脚本会验证样片解码，并将安装包写入 `dist/`。详见[构建与发布指南](docs/development.md)。

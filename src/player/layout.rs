@@ -60,7 +60,7 @@ impl SidebarLayout {
     }
 }
 
-// 两个平台都在布局时算出视频矩形，避免拖动时先拉伸旧帧、再让解码器补黑边。
+#[cfg(any(windows, test))]
 pub(super) fn fit_video(stage: Size<Pixels>, aspect: f32) -> Size<Pixels> {
     if aspect <= 0. || !aspect.is_finite() {
         return stage;
@@ -72,18 +72,9 @@ pub(super) fn fit_video(stage: Size<Pixels>, aspect: f32) -> Size<Pixels> {
     }
 }
 
-// macOS 将完整视频表面缩放到可见区域。文件树只占用可见区域，不参与解码表面的尺寸计算。
 #[cfg(any(target_os = "macos", test))]
-pub(super) fn video_sizes(
-    viewport: Size<Pixels>,
-    side: f32,
-    aspect: f32,
-) -> (Size<Pixels>, Size<Pixels>, Size<Pixels>) {
-    let height = viewport.height - px(TOP);
-    let stage = size(viewport.width - px(side), height);
-    let image = fit_video(stage, aspect);
-    let surface = fit_video(size(viewport.width, height), aspect);
-    (stage, image, surface)
+pub(super) fn stage_size(viewport: Size<Pixels>, side: f32) -> Size<Pixels> {
+    size(viewport.width - px(side), viewport.height - px(TOP))
 }
 
 #[cfg(test)]
@@ -153,20 +144,9 @@ mod tests {
     fn toggling_sidebar_keeps_the_native_surface_stable() {
         let open = default_size(true);
         let closed = default_size(false);
-        let aspect = 16. / 9.;
         let side = sidebar_width(open.width.into());
-        assert_eq!(
-            video_sizes(open, side, aspect),
-            video_sizes(closed, 0., aspect)
-        );
-        let manual = size(px(1168.), px(635.));
-        for aspect in [aspect, 4. / 3., 9. / 16.] {
-            let (_, image, surface) = video_sizes(manual, side, aspect);
-            let (_, full_image, full_surface) = video_sizes(manual, 0., aspect);
-            assert_eq!(surface, full_surface);
-            assert_eq!(full_image, full_surface);
-            assert!(image.width <= surface.width && image.height <= surface.height);
-        }
+        assert_eq!(stage_size(open, side), stage_size(closed, 0.));
+        assert_eq!(stage_size(open, side), size(px(864.), px(486.)));
     }
 
     #[test]

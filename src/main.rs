@@ -5,13 +5,11 @@ mod player;
 
 use gpui::*;
 use player::{Player, default_size};
-use treeplay::video::{self, Video};
+use treeplay::video::Video;
 
 actions!(treeplay, [Quit, Open, Toggle, Close]);
 
 fn main() {
-    // 在启动 GPUI 的线程池之前设置插件路径，避免从工作目录加载第三方插件。
-    unsafe { video::init_plugins() }
     Application::new().with_assets(icons::Icons).run(|cx| {
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.bind_keys([
@@ -48,7 +46,7 @@ fn main() {
             window_background: WindowBackgroundAppearance::Transparent,
             titlebar: Some(TitlebarOptions {
                 title: Some("TreePlay".into()),
-                appears_transparent: true,
+                appears_transparent: cfg!(target_os = "macos"),
                 traffic_light_position: Some(point(px(16.), px(16.))),
             }),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -57,17 +55,8 @@ fn main() {
         };
 
         cx.open_window(options, |window, cx| {
-            #[cfg(target_os = "macos")]
-            let video = Video::native(window);
-            #[cfg(windows)]
-            let video = Video::create(video::OutputMode::Buffered);
-            cx.new(|cx| {
-                Player::new(
-                    window,
-                    cx,
-                    video.expect("无法启动 LibVLC，请检查安装包中的运行库和插件"),
-                )
-            })
+            let video = Video::new(Some(window)).expect("无法初始化系统播放器");
+            cx.new(|cx| Player::new(window, cx, video))
         })
         .unwrap();
         cx.activate(true);

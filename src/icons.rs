@@ -19,9 +19,6 @@ impl AssetSource for Icons {
                 r#"<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16m3-12v7h4m-4-5h4"/>"#
             }
             "playing" => r#"<path stroke-width="2.6" d="M4 10v5m5-10v14m6-11v9m5-7v4"/>"#,
-            "min" => r#"<path d="M4 12h16"/>"#,
-            "max" => r#"<rect x="4" y="4" width="16" height="16" rx="1"/>"#,
-            "close" => r#"<path d="M5 5l14 14M5 19L19 5"/>"#,
             "folder" => {
                 r#"<path d="M2 7V5Q2 3.5 4 3.5H9L12 6H20Q22 6 22 8V18Q22 20 20 20H4Q2 20 2 18Z M2 9H22"/>"#
             }

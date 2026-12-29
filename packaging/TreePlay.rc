@@ -1,1 +1,3 @@
+#define RT_MANIFEST 24
+1 RT_MANIFEST "packaging/TreePlay.manifest"
 1 ICON "packaging/TreePlay.ico"
