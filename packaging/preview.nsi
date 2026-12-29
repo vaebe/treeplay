@@ -113,7 +113,10 @@ FunctionEnd
   SetCtlColors $0 60656F FFFFFF
 !macroend
 
-!macro PathField Prefix Style Width FrameWidth
+!macro PathField Prefix Label Style Width FrameWidth
+  ${NSD_CreateLabel} 22u 73u 280u 13u "${Label}"
+  Pop $0
+  SetCtlColors $0 30343B FFFFFF
   ; 单行编辑框的文字靠上。用一行字高（8u）的输入区，上下各留 5u。
   nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${ES_AUTOHSCROLL}|${Style} 0 25u 93u ${Width} 8u "$INSTDIR"
   Pop $DirectoryBox
@@ -121,6 +124,13 @@ FunctionEnd
   nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_ETCHEDFRAME}|${SS_NOTIFY} 0 22u 88u ${FrameWidth} 18u ""
   Pop $0
   ${NSD_OnClick} $0 ${Prefix}FocusDirectory
+!macroend
+
+!macro ShowOptions Prefix
+  Call ${Prefix}muiPageLoadFullWindow
+  nsDialogs::Show
+  Call ${Prefix}muiPageUnloadFullWindow
+  ${NSD_FreeIcon} $Logo
 !macroend
 
 Function Options
@@ -132,10 +142,7 @@ Function Options
     SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:更新"
   ${EndIf}
   !insertmacro Header
-  ${NSD_CreateLabel} 22u 73u 280u 13u "安装位置"
-  Pop $0
-  SetCtlColors $0 30343B FFFFFF
-  !insertmacro PathField "" 0 218u 224u
+  !insertmacro PathField "" "安装位置" 0 218u 224u
   ${NSD_CreateBrowseButton} 252u 88u 55u 18u "浏览…"
   Pop $0
   ${NSD_OnClick} $0 Browse
@@ -143,27 +150,18 @@ Function Options
   Pop $DesktopBox
   SetCtlColors $DesktopBox 202124 FFFFFF
   ${NSD_SetState} $DesktopBox $DesktopShortcut
-  Call muiPageLoadFullWindow
-  nsDialogs::Show
-  Call muiPageUnloadFullWindow
-  ${NSD_FreeIcon} $Logo
+  !insertmacro ShowOptions ""
 FunctionEnd
 
 Function un.Confirm
   StrCpy $1 "卸载 TreePlay"
   SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:卸载"
   !insertmacro Header
-  ${NSD_CreateLabel} 22u 73u 280u 13u "卸载位置"
-  Pop $0
-  SetCtlColors $0 30343B FFFFFF
-  !insertmacro PathField "un." ${ES_READONLY} 279u 285u
+  !insertmacro PathField "un." "卸载位置" ${ES_READONLY} 279u 285u
   ${NSD_CreateLabel} 22u 125u 285u 25u "将移除播放器和快捷方式，保留你的视频文件。"
   Pop $0
   SetCtlColors $0 60656F FFFFFF
-  Call un.muiPageLoadFullWindow
-  nsDialogs::Show
-  Call un.muiPageUnloadFullWindow
-  ${NSD_FreeIcon} $Logo
+  !insertmacro ShowOptions "un."
 FunctionEnd
 
 !macro FocusDirectory Prefix
@@ -289,14 +287,19 @@ Function FinishStep
   done:
 FunctionEnd
 
+; 打包和清理使用同一份清单，避免漏打包或误删用户添加的文件。
+!macro ShaderFiles Command Base
+  ${Command} "${Base}alpha_correction.hlsl"
+  ${Command} "${Base}color_text_raster.hlsl"
+  ${Command} "${Base}shaders.hlsl"
+!macroend
+
 ; 迁移和卸载共用文件清单，只移除本程序的文件和空目录。
 !macro RemovePlayer Dir
   Delete "${Dir}\Demo\Chapter 01\Sample.mp4"
   RMDir "${Dir}\Demo\Chapter 01"
   RMDir "${Dir}\Demo"
-  Delete "${Dir}\Shaders\alpha_correction.hlsl"
-  Delete "${Dir}\Shaders\color_text_raster.hlsl"
-  Delete "${Dir}\Shaders\shaders.hlsl"
+  !insertmacro ShaderFiles Delete "${Dir}\Shaders\"
   RMDir "${Dir}\Shaders"
   Delete "${Dir}\GPUI.txt"
   Delete "${Dir}\TreePlay.exe"
@@ -312,7 +315,7 @@ Section
   File "${StageDir}/TreePlay.exe"
   File "${StageDir}/GPUI.txt"
   SetOutPath "$INSTDIR\Shaders"
-  File "${StageDir}/Shaders/*.hlsl"
+  !insertmacro ShaderFiles File "${StageDir}/Shaders/"
   SetOutPath "$INSTDIR\Demo\Chapter 01"
   File /oname=Sample.mp4 "../tests/assets/样片.mp4"
   SetOutPath "$INSTDIR"
