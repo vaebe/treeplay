@@ -56,12 +56,20 @@ try {
         $player = Join-Path $installed 'TreePlay.exe'
         if (!(Test-Path -LiteralPath $player)) { throw 'Installer missing TreePlay.exe' }
 
-        $shell = New-Object -ComObject WScript.Shell
+        # 通过 Windows Shell 读取 Unicode 目标路径，避免 WScript.Shell 按系统代码页转换中文。
+        $shell = New-Object -ComObject Shell.Application
         foreach ($folder in 'Programs', 'DesktopDirectory') {
-            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'TreePlay.lnk'
-            if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $player) {
-                throw "Missing or incorrect TreePlay shortcut in $folder"
+            $directory = [Environment]::GetFolderPath($folder)
+            $link = Join-Path $directory 'TreePlay.lnk'
+            if (!(Test-Path -LiteralPath $link -PathType Leaf)) {
+                throw "Missing shortcut: $link"
             }
+            $item = $shell.NameSpace($directory).ParseName('TreePlay.lnk')
+            $destination = $item.GetLink.Path
+            if ($destination -ne $player) {
+                throw "Incorrect shortcut $link (expected '$player', got '$destination')"
+            }
+            Write-Host "Verified $link -> $destination"
         }
     }
 } finally {
