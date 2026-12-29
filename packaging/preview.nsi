@@ -5,7 +5,7 @@ ManifestDPIAware true
 Name "TreePlay Preview"
 Caption "TreePlay 安装程序"
 InstallDir "$LOCALAPPDATA\TreePlay-Preview"
-OutFile "${OutputDir}/TreePlay-Preview-4-x64-Setup.exe"
+OutFile "${OutputDir}/TreePlay-Preview-5-x64-Setup.exe"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "TreePlay Preview"
 VIAddVersionKey "FileDescription" "TreePlay 预览版安装程序"
@@ -15,6 +15,8 @@ AllowSkipFiles off
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText " "
+MiscButtonText "上一步" "完成" "取消" "完成"
+AutoCloseWindow false
 
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
@@ -35,9 +37,9 @@ Var Logo
 Page custom Options SaveOptions
 !define MUI_PAGE_HEADER_TEXT "正在安装 TreePlay"
 !define MUI_PAGE_HEADER_SUBTEXT "正在复制播放器和演示视频…"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE FinishInstall
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FUNCTION_FULLWINDOW
-Page custom Complete
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
@@ -66,6 +68,8 @@ FunctionEnd
 
 ; 交换系统按钮的位置，保留原有的默认按钮、键盘操作和 DPI 缩放。
 Function ArrangeButtons
+  ; 没有可返回的步骤。NSIS 会在进度结束时重新显示“上一步”，将其尺寸置零。
+  System::Call 'user32::MoveWindow(p $mui.Button.Back, i 0, i 0, i 0, i 0, i 0)'
   System::Alloc 16
   Pop $0
   System::Call 'user32::GetWindowRect(p $mui.Button.Next, p r0)'
@@ -80,14 +84,10 @@ Function ArrangeButtons
   System::Call 'user32::SetWindowPos(p $mui.Button.Cancel, p 0, i r1, i r2, i 0, i 0, i 0x15)'
 FunctionEnd
 
-Function CreatePage
+Function Options
   nsDialogs::Create 1044
   Pop $0
   SetCtlColors $0 202124 FFFFFF
-FunctionEnd
-
-Function Options
-  Call CreatePage
   ${If} $OldDir == ""
     StrCpy $1 "安装 TreePlay"
     SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:安装"
@@ -110,8 +110,13 @@ Function Options
   ${NSD_CreateLabel} 22u 73u 280u 13u "安装位置"
   Pop $0
   SetCtlColors $0 30343B FFFFFF
-  ${NSD_CreateDirRequest} 22u 89u 224u 16u "$INSTDIR"
+  ; 单行编辑框的文字靠上。用一行字高（8u）的输入区，上下各留 5u。
+  nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${ES_AUTOHSCROLL} 0 25u 93u 218u 8u "$INSTDIR"
   Pop $DirectoryBox
+  SetCtlColors $DirectoryBox 202124 FFFFFF
+  nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_ETCHEDFRAME}|${SS_NOTIFY} 0 22u 88u 224u 18u ""
+  Pop $0
+  ${NSD_OnClick} $0 FocusDirectory
   ${NSD_CreateBrowseButton} 252u 88u 55u 18u "浏览…"
   Pop $0
   ${NSD_OnClick} $0 Browse
@@ -119,8 +124,15 @@ Function Options
   Pop $DesktopBox
   SetCtlColors $DesktopBox 202124 FFFFFF
   ${NSD_SetState} $DesktopBox $DesktopShortcut
-  Call ShowPage
+  Call muiPageLoadFullWindow
+  nsDialogs::Show
+  Call muiPageUnloadFullWindow
   ${NSD_FreeIcon} $Logo
+FunctionEnd
+
+Function FocusDirectory
+  Pop $0
+  ${NSD_SetFocus} $DirectoryBox
 FunctionEnd
 
 Function Browse
@@ -176,22 +188,10 @@ Function SaveOptions
   ClearErrors
 FunctionEnd
 
-Function Complete
-  Call CreatePage
-  ShowWindow $mui.Button.Back ${SW_HIDE}
+Function FinishInstall
+  ; 失败时保留“取消”供用户退出。
+  IfAbort +2
   ShowWindow $mui.Button.Cancel ${SW_HIDE}
-  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:完成"
-  nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_CENTER} 0 0 43% 100% 26u "安装完成"
-  Pop $0
-  SendMessage $0 ${WM_SETFONT} $HeadingFont 0
-  SetCtlColors $0 161719 FFFFFF
-  Call ShowPage
-FunctionEnd
-
-Function ShowPage
-  Call muiPageLoadFullWindow
-  nsDialogs::Show
-  Call muiPageUnloadFullWindow
 FunctionEnd
 
 ; 迁移和卸载共用文件清单，只移除本程序的文件和空目录。
