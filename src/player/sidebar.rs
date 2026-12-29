@@ -70,8 +70,7 @@ impl Player {
                 self.tree = Some(tree);
                 self.clear_video();
                 self.layout.requested = true;
-                self.hud = false;
-                self.pointer = None;
+                self.reset_hud();
                 self.current = None;
                 self.set_title("TreePlay".into());
                 self.drag = None;
@@ -87,6 +86,9 @@ impl Player {
         let Some(row) = tree.rows.get(index) else {
             return;
         };
+        if self.current.as_deref() == Some(row.path.as_ref()) && !self.video.can_restart() {
+            return;
+        }
         self.error = None;
         if !row.folder {
             let path = row.path.to_path_buf();

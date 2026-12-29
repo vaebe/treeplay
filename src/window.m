@@ -73,7 +73,7 @@ void treeplay_resize(TreePlayVideoView *video, double width, double height, doub
     NSRect area = NSMakeRect(0, y, width, height);
     NSRect fit = NSMakeRect((width - vw) / 2, (height - vh) / 2, vw, vh);
     NSSize surface = NSMakeSize(sw, sh);
-    // 控制栏隐藏时让视频盖住上一帧的侧栏。仅改变合成顺序，鼠标事件仍交给 GPUI。
+    // 仅改变合成顺序，鼠标事件仍交给 GPUI。
     CGFloat z = foreground ? 1 : 0;
     if (stage.layer.zPosition != z) {
         [CATransaction begin];

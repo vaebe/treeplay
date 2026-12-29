@@ -34,7 +34,12 @@ impl Player {
         cx.notify();
     }
 
-    pub(super) fn finish_drag(&mut self, e: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn finish_drag(
+        &mut self,
+        e: &MouseUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.drag.is_none() {
             return;
         }
@@ -43,9 +48,7 @@ impl Player {
             self.video.seek(self.preview);
             self.sync_playback(cx);
         }
-        if self.pointer.is_none() {
-            self.hud = false;
-        }
+        self.update_hud(e.position, window, cx);
         cx.notify();
     }
 
@@ -84,6 +87,7 @@ impl Player {
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                     this.drag = Some(kind);
+                    this.set_hud(super::Hud::Pinned, cx);
                     this.drag_to(e.position.x, cx)
                 }),
             )

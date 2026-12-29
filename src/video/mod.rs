@@ -202,9 +202,14 @@ impl Video {
         self.volume(self.volume);
     }
 
+    // 直接查询播放器，避免在刷新进度前点击已播完的文件时读到旧状态。
+    pub fn can_restart(&self) -> bool {
+        let status = unsafe { (self.api.media_player_get_state)(self.player) };
+        self.failed || matches!(status, ffi::STOPPED | ffi::ENDED | ffi::ERROR)
+    }
+
     pub fn toggle(&mut self) {
-        let state = unsafe { (self.api.media_player_get_state)(self.player) };
-        if matches!(state, ffi::STOPPED | ffi::ENDED | ffi::ERROR) {
+        if self.can_restart() {
             unsafe { (self.api.media_player_stop)(self.player) };
             self.start();
         } else {

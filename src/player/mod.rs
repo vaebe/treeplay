@@ -1,4 +1,5 @@
 mod controls;
+mod hud;
 mod layout;
 mod sidebar;
 mod stage;
@@ -6,6 +7,7 @@ mod titlebar;
 
 use crate::{Close, Open, Toggle, icons::icon};
 use gpui::{prelude::*, *};
+use hud::Hud;
 use layout::SidebarLayout;
 pub(crate) use layout::default_size;
 use std::{
@@ -25,7 +27,6 @@ const TEXT: u32 = 0xf2f2f2;
 const MUTED: u32 = 0xa1a1a4;
 const PANEL: u32 = 0x181818;
 const SPEEDS: [f32; 6] = [1., 1.25, 1.5, 1.75, 2., 0.75];
-const IDLE: Duration = Duration::from_millis(2300);
 const TOP: f32 = 45.;
 const HUD: f32 = 80.;
 
@@ -64,8 +65,8 @@ pub(crate) struct Player {
     drag: Option<Drag>,
     preview: f64,
     scroll: UniformListScrollHandle,
-    hud: bool,
-    pointer: Option<(Instant, bool)>,
+    hud: Hud,
+    hide_task: Option<Task<()>>,
     logo: Arc<Image>,
 }
 
@@ -131,8 +132,8 @@ impl Player {
             drag: None,
             preview: 0.,
             scroll: UniformListScrollHandle::new(),
-            hud: false,
-            pointer: None,
+            hud: Hud::Hidden,
+            hide_task: None,
             logo: Arc::new(Image::from_bytes(
                 ImageFormat::Png,
                 include_bytes!("../../assets/TreePlay.png").to_vec(),
@@ -176,43 +177,8 @@ impl Player {
             return;
         }
         self.layout.requested = !self.layout.requested;
-        self.pointer = None;
-        self.hud = false;
+        self.reset_hud();
         cx.notify();
-    }
-
-    fn pointer_moved(&mut self, e: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.current.is_none() {
-            return;
-        }
-        let size = window.viewport_size();
-        let width = self.sidebar_width(window);
-        let inside = e.position.y >= px(TOP)
-            && e.position.y < size.height
-            && e.position.x >= px(0.)
-            && e.position.x < size.width - px(width);
-        self.pointer = inside.then(|| (Instant::now(), e.position.y >= size.height - px(HUD)));
-        if self.drag.is_some() {
-            self.drag_to(e.position.x, cx)
-        }
-        let show = inside || self.drag.is_some();
-        if self.hud != show {
-            self.hud = show;
-            cx.notify()
-        }
-    }
-
-    fn hide_idle(&mut self) -> bool {
-        if self.hud
-            && self.drag.is_none()
-            && self
-                .pointer
-                .is_none_or(|(last, over)| !over && last.elapsed() >= IDLE)
-        {
-            self.hud = false;
-            return true;
-        }
-        false
     }
 
     // 进度条隐藏时仅在播放状态或画面比例改变时重绘。暂停和定位稳定后停止轮询。
@@ -224,10 +190,9 @@ impl Player {
             loop {
                 Timer::after(Duration::from_millis(100)).await;
                 let again = this.update(cx, |p, cx| {
-                    let mut redraw = p.hide_idle();
                     let state = p.video.state();
-                    redraw |= state != p.state
-                        && (p.hud
+                    let redraw = state != p.state
+                        && (p.hud.visible()
                             || state.playing != p.state.playing
                             || state.aspect != p.state.aspect
                             || state.failed != p.state.failed);
@@ -282,9 +247,8 @@ impl Render for Player {
                 w.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
                     if phase.bubble() {
                         let _ = player.update(cx, |p, cx| {
-                            p.pointer = None;
-                            if p.hide_idle() {
-                                cx.notify()
+                            if p.drag.is_none() {
+                                p.set_hud(Hud::Hidden, cx);
                             }
                         });
                     }

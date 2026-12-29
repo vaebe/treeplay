@@ -17,7 +17,8 @@ TreePlay 用 GPUI 做桌面界面，使用随应用打包的 LibVLC 3 播放本�
 
 点击「打开文件夹」，或按 ⌘O（Windows 用 Ctrl+O）。在右侧展开文件夹，单击视频播放。右上角按钮收起或展开文件树。默认窗口下切换文件树，视频区保持 16∶9。手动调整窗口大小后，切换文件树会保留窗口尺寸，画面等比显示，周围可能出现黑边。
 
-- 单击画面或按空格暂停、继续。鼠标移到画面上显示控制栏，播放时静止约 2.3 秒后自动隐藏，停在控件上时保留。
+- 单击画面或按空格暂停、继续。播放和暂停时，鼠标移到画面上会显示控制栏，静止约 2.3 秒后自动隐藏。停在控件上或拖动滑块时保持显示。
+- 文件树中名称过长时，鼠标悬停可查看完整名称。再次点击当前视频会保留进度和播放状态，播完后再点可重播。
 - 拖动进度条定位。点击倍速数字循环切换 1×、1.25×、1.5×、1.75×、2×、0.75×。拖动音量条调音量，点击扬声器静音或恢复。
 - 仅列出文件夹和 MP4、M4V、MOV、MKV、WebM、AVI、WMV、TS、M2TS，忽略点号开头的名称和符号链接。能否播放取决于文件中的实际编码。应用不保存播放历史。
 
@@ -39,7 +40,7 @@ Windows 安装包未配置代码签名。下载后系统可能提示来源未知
 [工作流](.github/workflows/release.yml) 需要包含在仓库默认分支和发布标签对应的提交里。启用 Actions 后有两种用法。
 
 1. 在 Actions → TreePlay installers → Run workflow 试打包。三个安装包保存在本次运行的 Artifacts 中，不创建或修改 Release。
-2. 将 Cargo.toml、Cargo.lock 和 Info.plist 的应用版本同步，递增 CFBundleVersion，发布对应的 [GitHub Release](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release)（如 `v0.2.2`）。三个任务全部通过后，工作流会把 Apple 芯片和 Intel 芯片的两个 DMG、Windows x64 安装包和 SHA256SUMS.txt 上传到该 Release。单独推送标签不会触发。
+2. 将 Cargo.toml、Cargo.lock 和 Info.plist 的应用版本同步，递增 CFBundleVersion，发布对应的 [GitHub Release](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release)（如 `v0.2.3`）。三个任务全部通过后，工作流会把 Apple 芯片和 Intel 芯片的两个 DMG、Windows x64 安装包和 SHA256SUMS.txt 上传到该 Release。单独推送标签不会触发。
 
 构建任务只有读权限。上传任务使用 GitHub 自动提供的令牌，需要仓库允许写入发布附件。若仓库启用不可变发布，请先手动运行工作流并在发布草稿阶段附加产物。Windows 任务在上传前还会静默试装，检查程序、解码库与插件索引。
 

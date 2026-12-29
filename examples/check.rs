@@ -21,6 +21,7 @@ fn main() {
         let state = player.state();
         assert!(!state.failed, "解码失败");
         if state.duration > 0. && state.time > 0. && player.frames.try_recv().is_ok() {
+            assert!(!player.can_restart(), "播放中误判为已结束");
             println!("LibVLC OK: {state:?}");
             return;
         }

@@ -13,8 +13,12 @@ impl Player {
             self.sidebar_width(window),
             self.state.aspect,
         );
-        let foreground =
-            self.current.is_some() && !self.state.failed && !self.hud && self.error.is_none();
+        // 只有收起侧栏时才需要遮住上一帧的文件树。展开时让文件名提示覆盖视频。
+        let foreground = !self.layout.visible
+            && self.current.is_some()
+            && !self.state.failed
+            && !self.hud.visible()
+            && self.error.is_none();
         self.video.resize(stage, fit, surface, foreground);
     }
 
@@ -102,8 +106,11 @@ impl Player {
                 .inset_0()
                 .overflow_hidden()
                 .on_click(cx.listener(|p, event: &ClickEvent, w, cx| {
-                    // 画面和浮层共享坐标，点击控制栏不能再触发一次画面暂停。
-                    if !p.hud || event.position().y < w.viewport_size().height - px(HUD) {
+                    // 从滑块拖到画面上松手时，不能把这次拖动当成播放或暂停。
+                    let controls_top = w.viewport_size().height - px(HUD);
+                    let touches_controls = matches!(event, ClickEvent::Mouse(click)
+                        if click.down.position.y >= controls_top || click.up.position.y >= controls_top);
+                    if !p.hud.visible() || !touches_controls {
                         p.toggle(cx);
                     }
                 }));
@@ -129,7 +136,7 @@ impl Player {
                 )
             });
             stage = stage.child(canvas_view);
-            if self.hud {
+            if self.hud.visible() {
                 stage = stage.child(self.controls(cx))
             }
         }
