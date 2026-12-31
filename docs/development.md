@@ -33,7 +33,7 @@ open target/TreePlay.app
 准备一个独立的暂存目录，放入 `TreePlay.exe`、`GPUI.txt`（许可与改动说明）和 `Shaders` 文件夹。预览版 GPUI 需要从可执行文件旁的 `Shaders` 目录读取 `shaders.hlsl`、`color_text_raster.hlsl` 和 `alpha_correction.hlsl`。GPUI 0.2.2 的默认调试构建使用源码目录，无法直接移到另一台机器运行。使用绝对路径指定已存在的暂存目录和输出目录。
 
 ```sh
-makensis -INPUTCHARSET UTF8 -DVersion=0.3.1 -DStageDir="$stage" -DOutputDir="$output" packaging/preview.nsi
+makensis -INPUTCHARSET UTF8 -DVersion=0.3.2 -DStageDir="$stage" -DOutputDir="$output" packaging/preview.nsi
 ```
 
 ## 播放与验证
