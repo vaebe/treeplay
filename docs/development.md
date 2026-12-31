@@ -46,6 +46,12 @@ macOS 用 AVPlayer 播放，AVPlayerLayer 直接显示画面。Windows 通过 vi
 cargo run --release --locked --example check -- tests/assets/样片.mp4
 ```
 
+检查快退后立即调速时，选一段超过 9 秒、带音轨的 MP4。以下命令会重复四次快退 5 秒并从 1.75× 切到 2×，根据播放进度和实际用时核对倍速。
+
+```sh
+cargo run --release --locked --example check -- "课程.mp4" --seek-speed
+```
+
 ## 发布安装包
 
 [TreePlay installers](../.github/workflows/release.yml) 分别构建 Apple 芯片、Intel 芯片和 Windows x64 的安装包。当前 macOS 构建使用本机临时签名，尚未公证。Windows 安装包未签名。

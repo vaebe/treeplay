@@ -154,6 +154,9 @@ void treeplay_seek(TreePlayVideo *v, double seconds) {
     if (!isfinite(duration) || duration <= 0) return;
     v.target = MIN(MAX(0., seconds), duration);
     v.ended = NO;
+    // 让旧速率先停下，否则跳转完成时直接换速可能让 AVPlayer 的时钟停住。
+    // paused 只记录用户的操作，最后一次定位完成后再按最新倍速恢复。
+    [v.player pause];
     v.seeking = YES;
     NSUInteger token = ++v.seekID;
     __weak TreePlayVideo *weakVideo = v;
@@ -176,7 +179,7 @@ void treeplay_toggle(TreePlayVideo *v) {
         treeplay_seek(v, 0);
     } else {
         v.paused = !v.paused;
-        v.player.rate = v.paused ? 0 : v.speed;
+        if (!v.seeking) v.player.rate = v.paused ? 0 : v.speed;
     }
 }
 
